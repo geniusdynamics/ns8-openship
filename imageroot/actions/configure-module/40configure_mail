@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Apply the optional mail engine setting after the env files are written and
+# before the services start:
+# - mail on: the manifest data under the module home is added to the NS8
+#   backup (state-include.conf); paths outside it are the administrator's;
+# - mail off: those entries and the mail route are removed. mail.service is
+#   stopped and disabled by 80start_services.
+#
+
+import json
+import os
+import sys
+
+import agent
+import agent.tasks
+
+sys.path.insert(0, os.path.join(os.environ["AGENT_INSTALL_DIR"], "bin"))
+
+import mail_manifest
+
+data = json.load(sys.stdin)
+enabled = bool(data.get("mail_enabled", False))
+manifest_path = (data.get("mail_manifest_path") or "").strip() or mail_manifest.DEFAULT_MANIFEST_PATH
+
+if enabled:
+    try:
+        resolved, manifest = mail_manifest.validate(manifest_path)
+    except mail_manifest.ManifestError as exc:
+        # 09validate_mail already checked it: the manifest may have changed
+        # between the two steps.
+        print(agent.SD_ERR + exc.message, file=sys.stderr)
+        agent.set_status("validation-failed")
+        json.dump(
+            [{
+                "field": "mail_manifest_path",
+                "parameter": "mail_manifest_path",
+                "value": manifest_path,
+                "error": exc.code,
+            }],
+            fp=sys.stdout,
+        )
+        sys.exit(2)
+    mail_manifest.configure_backup(manifest, resolved, True)
+else:
+    mail_manifest.configure_backup(None, None, False)
+    # The mail engine publishes no HTTP route (webmail is a separate OpenShip
+    # app), but delete the reserved route name anyway: it is idempotent and a
+    # stale route must never survive a mail teardown.
+    traefik_id = agent.resolve_agent_id("traefik@node")
+    if traefik_id is not None:
+        response = agent.tasks.run(
+            agent_id=traefik_id,
+            action="delete-route",
+            data={"instance": os.environ["MODULE_ID"] + "-mail"},
+        )
+        if response["exit_code"] != 0:
+            print(agent.SD_WARNING + "Cannot delete the mail route", file=sys.stderr)

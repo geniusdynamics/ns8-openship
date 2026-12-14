@@ -18,12 +18,15 @@ From the module UI (Settings) or with:
       "openship_public_url": "https://openship.example.org",
       "trust_proxy": true,
       "mail_enabled": false,
+      "mail_manifest_path": "/var/lib/openship/mail/compose.yaml",
       "enable_local_hosting": false
     }'
 
 Only `host` is required; the other fields have defaults
 (`http2https=true`, `lets_encrypt=false`, `openship_public_url=https://<host>`,
-`trust_proxy=true`, `mail_enabled=false`, `enable_local_hosting=false`).
+`trust_proxy=true`, `mail_enabled=false`,
+`mail_manifest_path=/var/lib/openship/mail/compose.yaml`,
+`enable_local_hosting=false`).
 
 | Setting | Meaning |
 |---------|---------|
@@ -32,7 +35,8 @@ Only `host` is required; the other fields have defaults
 | `lets_encrypt` | Request a Let's Encrypt certificate for `host` |
 | `openship_public_url` | Exact browser origin. Wrong value: login fails with `403 ORIGIN_REJECTED` |
 | `trust_proxy` | Trust the client IP forwarded by Traefik (per-client rate limits) |
-| `mail_enabled` | Record the mail engine/webmail preference; v1 does not wire it |
+| `mail_enabled` | Run the mail engine of OpenShip's mail setup; requires its manifest |
+| `mail_manifest_path` | Manifest written by OpenShip's mail setup (`/var/lib/openship/mail/compose.yaml`) |
 | `enable_local_hosting` | Mount the module's Podman socket in the API so OpenShip can deploy containers on this node |
 | `additional_domains` | Other host names routed by Traefik to the dashboard (one certificate each); empty by default |
 
@@ -45,13 +49,66 @@ reachable on the node only, at `127.0.0.1:<API_TCP_PORT>`.
 
 Secrets are never returned.
 
+## Mail engine and webmail (optional)
+
+OpenShip's mail setup prepares the mail engine on the host: its image, private
+PostgreSQL, mailbox storage, DKIM keys, certificates and the users of the
+domains. The module does not create any of that. It only runs the `mail` and
+`db` services of the Compose manifest the setup wrote, inside the OpenShip
+pod, and stops and removes them when the integration is disabled.
+
+Prerequisites:
+
+1. In the OpenShip dashboard run **Emails → Set up mail** for the domain and
+   complete its DNS and certificate steps. It writes
+   `/var/lib/openship/mail/compose.yaml` (inside the OpenShip data volume) and
+   the env files the manifest references.
+2. Publish the DNS records of the domain: MX to the mail host, SPF, DKIM and
+   DMARC, plus a PTR record for the sending address. The OpenShip dashboard
+   shows the exact records; they are what external receivers check.
+3. Keep the mail certificates under `/etc/letsencrypt` on the node: the
+   manifest mounts that directory read-only in the engine. If they live
+   elsewhere, adapt the manifest.
+
+Then enable **Mail integration** in Settings and keep (or change) the manifest
+path. If the toggle is on and the manifest does not exist, `configure-module`
+fails with an explicit error and nothing is started. A path under
+`/var/lib/openship` is read through the `openship-data` volume; any other
+absolute path is read as is on the node.
+
+Do not run a second copy of the same Compose project on the host against the
+same data directories: the module starts the manifest services itself, under
+the module user (the same container names are replaced).
+
+What the module does:
+
+- starts the `db` and `mail` services with the image, environment, env files
+  and volumes of the manifest - it pins no mail engine version of its own;
+- moves the mail database to another loopback port when the manifest uses
+  5432, which belongs to the OpenShip PostgreSQL of the same pod; the engine
+  reconciles its configuration through `OPENSHIP_MAIL_DB_PORT`;
+- stops and removes the containers when the toggle is disabled;
+- backs up the manifest data that lives under the module home with the
+  `openship-data` volume (see Backup and restore).
+
+What it does not manage: mail users, domains, aliases, DKIM keys, certificates,
+firewall or public SMTP/IMAP ports, and webmail. Webmail is a separate OpenShip
+webmail app: deploy and route it from OpenShip. Inbound SMTP from the internet
+needs the node firewall and a public address, which this module does not
+configure.
+
+A manifest that mounts data outside the module home is not covered by the NS8
+backup: those paths are the administrator's backup responsibility. The
+configure step lists them in `state/mail/external-mounts` and in the journal.
+
 ## Status, logs and debug
 
     runagent -m openship1 systemctl --user status openship.service \
-        postgres-app.service redis-app.service api.service dashboard.service
+        postgres-app.service redis-app.service api.service dashboard.service mail.service
     runagent -m openship1 podman pod ps
     runagent -m openship1 podman ps --format '{{.Names}} {{.Status}}'
     runagent -m openship1 journalctl --user -u api -u dashboard -f
+    runagent -m openship1 journalctl --user -u mail -f
     runagent -m openship1 podman logs -f api
 
 Open a shell in the instance:
@@ -79,6 +136,12 @@ Configure a backup repository and a backup for the instance in the NS8 UI
 PostgreSQL dump `openship.pg_dump` is saved together with `database.env`,
 `openship.env` and the `openship-data` volume. `postgres-data` and
 `redis-data` are not saved (see `docs/architecture.md`).
+
+The optional mail engine keeps its data under `/var/lib/openship/mail`, inside
+the `openship-data` volume, so it is saved too; configure-module also adds the
+manifest paths it finds there to a managed block of `state-include.conf`.
+Mounts outside the module home are not saved: back them up yourself (the
+mail certificates under `/etc/letsencrypt` are the usual case).
 
 Restore with `cluster/restore-module` (`replace: true` replaces the instance
 with a new one):

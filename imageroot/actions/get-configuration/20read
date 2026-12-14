@@ -23,6 +23,9 @@ config["openship_public_url"] = os.getenv(
 )
 config["trust_proxy"] = os.getenv("TRUST_PROXY", "true").lower() == "true"
 config["mail_enabled"] = os.getenv("MAIL_ENABLED", "0") == "1"
+config["mail_manifest_path"] = os.getenv(
+    "MAIL_MANIFEST_PATH", "/var/lib/openship/mail/compose.yaml"
+)
 config["enable_local_hosting"] = os.getenv("LOCAL_HOSTING_ENABLED", "0") == "1"
 config["additional_domains"] = [
     domain for domain in os.getenv("TRAEFIK_ADDITIONAL_DOMAINS", "").split(",") if domain

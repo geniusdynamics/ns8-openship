@@ -31,7 +31,8 @@ From the module UI, or:
 | `lets_encrypt` | `false` | Request a Let's Encrypt certificate |
 | `openship_public_url` | `https://<host>` | Exact browser origin (login fails with 403 `ORIGIN_REJECTED` if wrong) |
 | `trust_proxy` | `true` | Trust the client IP forwarded by Traefik |
-| `mail_enabled` | `false` | Store the mail engine/webmail preference (not wired in v1) |
+| `mail_enabled` | `false` | Run the mail engine prepared by OpenShip's mail setup (requires its manifest) |
+| `mail_manifest_path` | `/var/lib/openship/mail/compose.yaml` | Compose manifest written by OpenShip's mail setup |
 | `enable_local_hosting` | `false` | Mount the module's Podman socket so OpenShip can deploy containers on this node |
 | `additional_domains` | `[]` | Other host names routed by NS8 Traefik to the dashboard |
 
@@ -63,5 +64,6 @@ The Robot Framework suite in `tests/` runs on a throwaway NS8 node:
     ./test-module.sh <NODE_ADDR> ghcr.io/geniusdynamics/openship:latest
 
 It covers install, configure, get-configuration, secrets permissions,
-dashboard health through Traefik, API health, local hosting on/off, a cluster
-backup with restore (`replace`) and removal.
+dashboard health through Traefik, API health, local hosting on/off, the mail
+toggle (on without a manifest is refused, then off), a cluster backup with
+restore (`replace`) and removal.

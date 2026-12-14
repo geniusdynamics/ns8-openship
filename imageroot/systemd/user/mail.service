@@ -1,0 +1,36 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Optional mail engine (iRedMail-style, from OpenShip's own mail setup) and its
+# private PostgreSQL, started from the compose manifest the setup wrote.
+# The containers join the OpenShip pod: they share its network namespace, and
+# the pod owns the UTS namespace. configure-module enables this unit only when
+# mail_enabled is on and the manifest exists.
+#
+
+[Unit]
+Description=Podman mail.service (OpenShip mail engine)
+BindsTo=openship.service
+After=openship.service postgres-app.service redis-app.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=600
+TimeoutStopSec=120
+ExecStart=runagent start-mail
+ExecStop=runagent stop-mail
+SyslogIdentifier=%u
+RemainAfterExit=yes
+Type=oneshot
+
+[Install]
+WantedBy=default.target

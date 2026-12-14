@@ -34,7 +34,7 @@
         "http_to_https": "Force HTTPS",
         "trust_proxy": "Trust the proxy",
         "mail_enabled": "Mail integration",
-        "mail_enabled_hint": "OpenShip can connect to a mail engine and webmail. This version only stores the preference.",
+        "mail_enabled_hint": "Run the mail engine that OpenShip's mail setup prepared on this host, inside the OpenShip pod. Webmail stays a separate OpenShip app.",
         "local_hosting": "Allow local hosting",
         "local_hosting_hint": "Mount this instance's Podman socket so OpenShip can deploy containers on this node.",
         "enabled": "Enabled",
@@ -47,7 +47,12 @@
         "host_format": "Must be a valid fully qualified domain name",
         "invalid_url": "Must be an http:// or https:// URL",
         "additional_domains": "Additional domains",
-        "invalid_domain": "Must be a valid domain name"
+        "invalid_domain": "Must be a valid domain name",
+        "mail_manifest_path": "Mail manifest path",
+        "mail_manifest_path_hint": "compose.yaml written by OpenShip's mail setup (Emails → Set up mail). Default: /var/lib/openship/mail/compose.yaml, inside the OpenShip data volume.",
+        "mail_manifest_missing": "No mail manifest at this path: run OpenShip's mail setup first, or fix the path",
+        "mail_manifest_invalid": "The mail manifest is not a valid Compose file with mail and db services",
+        "invalid_manifest_path": "Must be an absolute path"
     },
     "error": {
         "error": "Errore",

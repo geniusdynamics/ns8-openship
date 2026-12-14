@@ -33,13 +33,30 @@ if not host:
     print("The backup has no host: the restored instance stays unconfigured", file=sys.stderr)
     sys.exit(0)
 
+mail_manifest_path = setting("MAIL_MANIFEST_PATH", "/var/lib/openship/mail/compose.yaml")
+mail_enabled = setting("MAIL_ENABLED", "0") == "1"
+if mail_enabled:
+    # A manifest outside the module home is not part of the NS8 backup:
+    # restore the instance without mail instead of failing, and say so.
+    sys.path.insert(0, os.path.join(os.environ["AGENT_INSTALL_DIR"], "bin"))
+    import mail_manifest
+
+    if not mail_manifest.manifest_available(mail_manifest_path):
+        print(
+            f"No mail manifest at {mail_manifest_path}: restoring with mail disabled. "
+            "Prepare it again and enable mail in the settings.",
+            file=sys.stderr,
+        )
+        mail_enabled = False
+
 configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data={
     "host": host,
     "http2https": setting("TRAEFIK_HTTP2HTTPS", "True").lower() == "true",
     "lets_encrypt": False,
     "openship_public_url": setting("OPENSHIP_PUBLIC_URL"),
     "trust_proxy": setting("TRUST_PROXY", "true").lower() == "true",
-    "mail_enabled": setting("MAIL_ENABLED", "0") == "1",
+    "mail_enabled": mail_enabled,
+    "mail_manifest_path": mail_manifest_path,
     "enable_local_hosting": setting("LOCAL_HOSTING_ENABLED", "0") == "1",
     "additional_domains": [d for d in setting("TRAEFIK_ADDITIONAL_DOMAINS").split(",") if d],
 })
