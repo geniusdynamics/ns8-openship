@@ -1,0 +1,50 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Create the OpenShip pod (ExecStartPre of openship.service).
+#
+# The pod publishes two loopback ports: the dashboard (Traefik target) and
+# the API. When the mail integration is enabled, configure-module computes
+# the ports the manifest's mail service publishes and stores them in
+# MAIL_POD_PORTS: the pod publishes them too. A pod shares one network
+# namespace, so the mail engine binds them inside the pod and the pod
+# forwards them on the node, like ns8-mailcow. NS8 lowers
+# net.ipv4.ip_unprivileged_port_start to 23, so the rootless module user
+# binds 25, 110, 143, 465, 587, 993 and 995.
+#
+# The mail engine must see the real client addresses (SPF, DNS blocklists,
+# login bans): pasta, the Podman 5+ default, keeps them, slirp4netns only
+# with its own port handler.
+
+set -e
+
+rundir=${1:?usage: create-pod RUNTIME_DIR}
+
+args=()
+if [ "${MAIL_ENABLED:-0}" = "1" ] && [ -n "${MAIL_POD_PORTS:-}" ]; then
+    IFS=',' read -ra mail_ports <<<"${MAIL_POD_PORTS}"
+    for mapping in "${mail_ports[@]}"; do
+        args+=("--publish=${mapping}")
+    done
+    netcmd=$(podman info --format '{{.Host.RootlessNetworkCmd}}' 2>/dev/null || :)
+    if [ "${netcmd}" != "pasta" ]; then
+        # Podman 4, or Podman 5 configured for slirp4netns
+        args+=("--network=slirp4netns:port_handler=slirp4netns,enable_ipv6=false")
+    fi
+fi
+
+exec /usr/bin/podman pod create \
+    --infra-conmon-pidfile "${rundir}/openship.pid" \
+    --pod-id-file "${rundir}/openship.pod-id" \
+    --name openship \
+    --add-host postgres:127.0.0.1 \
+    --add-host redis:127.0.0.1 \
+    --add-host api:127.0.0.1 \
+    --publish "127.0.0.1:${DASHBOARD_TCP_PORT}:3001" \
+    --publish "127.0.0.1:${API_TCP_PORT}:4000" \
+    --replace \
+    "${args[@]}"

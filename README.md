@@ -68,5 +68,8 @@ The Robot Framework suite in `tests/` runs on a throwaway NS8 node:
 
 It covers install, configure, get-configuration, secrets permissions,
 dashboard health through Traefik, API health, local hosting on/off, the mail
-toggle (on without a manifest is refused, then off), a cluster backup with
-restore (`replace`) and removal.
+toggle (on without a manifest is refused, then off, with no public service
+left behind), a cluster backup with restore (`replace`) and removal. The mail
+engine with a real manifest needs OpenShip's mail setup and a mail host name
+with DNS, so it is not part of CI (see
+[docs/operations.md](docs/operations.md#mail-engine-and-webmail-optional)).

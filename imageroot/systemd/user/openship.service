@@ -7,11 +7,13 @@
 # This systemd unit creates the OpenShip pod.
 # Most parts of this file come from podman-generate-systemd.
 #
-# The pod publishes on loopback only (no public port):
+# The pod publishes on loopback only:
 # - DASHBOARD_TCP_PORT: the OpenShip dashboard, the NS8 Traefik route target;
 # - API_TCP_PORT: the OpenShip API, for debugging and future NS8 routes;
 # - EDGE_TCP_PORT is reserved for a future routing edge but not published in
 #   v1 (see docs/architecture.md).
+# With the mail integration enabled, bin/create-pod also publishes the mail
+# ports of the manifest on every address (see docs/operations.md).
 #
 
 [Unit]
@@ -25,15 +27,7 @@ EnvironmentFile=-%S/state/environment
 Restart=always
 TimeoutStopSec=70
 ExecStartPre=/bin/rm -f %t/openship.pid %t/openship.pod-id
-ExecStartPre=/usr/bin/podman pod create --infra-conmon-pidfile %t/openship.pid \
-    --pod-id-file %t/openship.pod-id \
-    --name openship \
-    --add-host postgres:127.0.0.1 \
-    --add-host redis:127.0.0.1 \
-    --add-host api:127.0.0.1 \
-    --publish 127.0.0.1:${DASHBOARD_TCP_PORT}:3001 \
-    --publish 127.0.0.1:${API_TCP_PORT}:4000 \
-    --replace
+ExecStartPre=runagent create-pod %t
 ExecStart=/usr/bin/podman pod start --pod-id-file %t/openship.pod-id
 ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/openship.pod-id -t 30
 ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file %t/openship.pod-id
