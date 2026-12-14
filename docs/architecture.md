@@ -36,6 +36,16 @@ entrypoint reconciles into the Postfix/Dovecot/Amavis/iRedAPD configuration.
 Per-container `hostname`/`network_mode` are ignored: the pod owns those
 namespaces. Disabling mail stops the unit and removes the containers.
 
+The pod also publishes the TCP ports of the manifest's `mail` service (the
+standard mail ports 25, 110, 143, 465, 587, 993, 995 when it declares none).
+`configure-module/40configure_mail` stores them in `MAIL_POD_PORTS` and opens
+them on the node firewall through `agent.add_public_service` (authorization
+`node:fwadm`); `bin/create-pod` adds one `--publish` per entry when the pod is
+created. A pod shares one network namespace, so the engine binds the ports
+inside it and the pod forwards them on the node - the pattern of ns8-mailcow,
+with pasta keeping the client addresses (slirp4netns uses its own port
+handler). With mail disabled nothing is published or opened.
+
 ## Ports and routing
 
 The module reserves **three TCP ports** (`org.nethserver.tcp-ports-demand=3`,
@@ -47,11 +57,18 @@ read from `TCP_PORTS` in `configure-module/05ports`):
 | 1 | `API_TCP_PORT` | published as `127.0.0.1:<port>:4000`, debugging and future NS8 routes |
 | 2 | `EDGE_TCP_PORT` | reserved, **not published in v1** |
 
-Nothing is published on a public interface. NS8 Traefik terminates TLS for
-the dashboard host and forwards to `http://127.0.0.1:<dashboard port>`; the
-API is reached by the dashboard inside the pod. The route is created by
-`configure-module/20configure_traefik` with `http2https` and `lets_encrypt`
-from the configuration.
+No other port is published on a public interface by default. NS8 Traefik
+terminates TLS for the dashboard host and forwards to
+`http://127.0.0.1:<dashboard port>`; the API is reached by the dashboard
+inside the pod. The route is created by `configure-module/20configure_traefik`
+with `http2https` and `lets_encrypt` from the configuration.
+
+With the mail integration enabled only, the pod additionally publishes the
+mail ports of the manifest on every address of the node (see the mail engine
+section and `docs/operations.md`): NS8 lowers
+`net.ipv4.ip_unprivileged_port_start`, so the rootless module user binds 25,
+110, 143, 465, 587, 993 and 995. The list is not a fixed part of the unit: it
+comes from the manifest at configure time.
 
 ### Additional domains
 
@@ -121,8 +138,10 @@ only when enabled.
 `MAIL_ENABLED=1` runs the optional mail engine prepared by OpenShip's mail
 setup; `MAIL_MANIFEST_PATH` is the Compose manifest it wrote
 (`/var/lib/openship/mail/compose.yaml` by default, i.e. inside the
-`openship-data` volume). `configure-module` refuses to enable mail when the
-manifest is missing.
+`openship-data` volume). `MAIL_POD_PORTS` holds the port mappings the pod
+publishes while mail is enabled (`25:25,587:587,...`), computed from the
+manifest. `configure-module` refuses to enable mail when the manifest is
+missing.
 
 ## Local hosting
 

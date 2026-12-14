@@ -18,7 +18,9 @@ manifest and runs its `db` and `mail` services as the manifest defines them
 adaptation is the database port: the pod already runs the OpenShip PostgreSQL
 on 5432, so the mail database moves to another loopback port and the engine is
 told about it through OPENSHIP_MAIL_DB_PORT, which its entrypoint reconciles
-into the daemon configuration.
+into the daemon configuration. The TCP ports the `mail` service publishes are
+published by the pod (it shares the engine's network namespace) and opened on
+the node firewall.
 """
 
 import json
@@ -38,6 +40,17 @@ MAIL_SERVICES = ("db", "mail")
 # OpenShip PostgreSQL of the same pod.
 DEFAULT_DB_PORT = 5432
 POD_DB_PORT = 5433
+
+# Ports of a standard mail server, as opened by ns8-mail: used when the
+# manifest's mail service publishes none.
+STANDARD_MAIL_PORTS = (25, 110, 143, 465, 587, 993, 995)
+# Host addresses that keep a port local to the node.
+LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
+# A Compose port range larger than this is refused rather than opened whole.
+MAX_RANGE_PORTS = 128
+# Ports of the OpenShip services of the same pod (dashboard, API, PostgreSQL,
+# Redis): a mail port must never forward to them.
+POD_SERVICE_PORTS = (3001, 4000, 5432, 6379)
 
 BACKUP_BEGIN = "# BEGIN openship-mail (managed by configure-module, do not edit)"
 BACKUP_END = "# END openship-mail"
@@ -302,6 +315,141 @@ def pod_db_port(db_service):
 
 
 #
+# Mail ports: published on the pod and opened on the node firewall.
+#
+
+
+def parse_port_entry(entry, env):
+    """(host_ip, host_port, container_port, protocol) of a Compose port entry.
+
+    Handles the short syntax ("25", "25:25", "127.0.0.1:25:25", "25/udp",
+    "[::1]:25:25") and the long syntax ({target, published, host_ip,
+    protocol}). Returns None when the entry is malformed.
+    """
+    if isinstance(entry, dict):
+        container = str(entry.get("target") or "").strip()
+        if not container:
+            return None
+        return (
+            str(entry.get("host_ip") or "").strip(),
+            str(entry.get("published") or container).strip(),
+            container,
+            str(entry.get("protocol") or "tcp").lower(),
+        )
+    text = expand(entry, env).strip()
+    protocol = "tcp"
+    if "/" in text:
+        text, protocol = text.rsplit("/", 1)
+        protocol = protocol.lower()
+    if text.startswith("["):
+        # Bracketed IPv6 host address: [::1]:25:25
+        end = text.find("]")
+        if end < 0:
+            return None
+        host_ip = text[1:end]
+        parts = text[end + 1:].lstrip(":").split(":")
+        if len(parts) == 2:
+            return host_ip, parts[0], parts[1], protocol
+        if len(parts) == 1:
+            return host_ip, "", parts[0], protocol
+        return None
+    parts = text.split(":")
+    if len(parts) == 3:
+        return parts[0], parts[1], parts[2], protocol
+    if len(parts) == 2:
+        return "", parts[0], parts[1], protocol
+    if len(parts) == 1 and parts[0]:
+        return "", "", parts[0], protocol
+    return None
+
+
+def expand_port_range(spec):
+    """[int] of "25" or "25-27"; None for anything else or too wide."""
+    spec = str(spec or "").strip()
+    if not spec:
+        return None
+    if "-" not in spec:
+        return [int(spec)] if spec.isdigit() else None
+    first, last = spec.split("-", 1)
+    if not (first.isdigit() and last.isdigit()):
+        return None
+    first, last = int(first), int(last)
+    if last < first or last - first + 1 > MAX_RANGE_PORTS:
+        return None
+    return list(range(first, last + 1))
+
+
+def manifest_mail_ports(manifest, env):
+    """TCP ports of the manifest's mail service: [(host_ip, host, container)].
+
+    host_ip is "" when the entry binds every address. Non-TCP entries,
+    unparseable ranges, entries with a mismatched range and ports of the
+    OpenShip services of the pod are skipped with a message. When the service
+    publishes no TCP port, the standard mail ports are returned so a mail
+    engine that declares none is still reachable.
+    """
+    service = manifest["services"]["mail"]
+    published = []
+    seen = set()
+    for entry in as_list(service.get("ports")):
+        parsed = parse_port_entry(entry, env)
+        if parsed is None:
+            log(f"Ignoring the malformed mail port {entry}")
+            continue
+        host_ip, host_port, container_port, protocol = parsed
+        if protocol != "tcp":
+            log(f"Ignoring the {protocol} mail port {entry}: only TCP ports are opened")
+            continue
+        host_ports = expand_port_range(host_port or container_port)
+        container_ports = expand_port_range(container_port)
+        if not host_ports or not container_ports or len(host_ports) != len(container_ports):
+            log(f"Ignoring the mail port {entry}: only ports and equal ranges are published")
+            continue
+        for host, container in zip(host_ports, container_ports):
+            if host in POD_SERVICE_PORTS or container in POD_SERVICE_PORTS:
+                reserved = host if host in POD_SERVICE_PORTS else container
+                log(
+                    f"Ignoring the mail port {host}:{container}: "
+                    f"{reserved} is used by the OpenShip services of the pod"
+                )
+                continue
+            if host in seen:
+                continue
+            seen.add(host)
+            published.append((host_ip, host, container))
+    if not published:
+        log("The mail manifest publishes no TCP port: using the standard mail ports")
+        return [("", port, port) for port in STANDARD_MAIL_PORTS]
+    return sorted(published, key=lambda item: item[1])
+
+
+def publish_spec(host_ip, host_port, container_port):
+    """Podman --publish value, keeping the host address of the manifest."""
+    if not host_ip:
+        return f"{host_port}:{container_port}"
+    if ":" in host_ip:
+        return f"[{host_ip}]:{host_port}:{container_port}"
+    return f"{host_ip}:{host_port}:{container_port}"
+
+
+def ports_env(ports):
+    """MAIL_POD_PORTS value: the --publish specs, comma separated."""
+    return ",".join(publish_spec(*item) for item in ports)
+
+
+def public_port_list(ports):
+    """Firewall port list: the host ports not bound to loopback."""
+    public = []
+    for host_ip, host_port, _ in ports:
+        if host_ip in LOOPBACK_HOSTS:
+            continue
+        entry = f"{host_port}/tcp"
+        if entry not in public:
+            public.append(entry)
+    return public
+
+
+#
 # Turning manifest services into podman run arguments.
 #
 
@@ -437,7 +585,7 @@ def log_ports(service_name, service, env):
     if ports:
         log(
             f"The '{service_name}' mail service declares ports {', '.join(ports)}: "
-            "they are shared in the pod, not published on the host"
+            "the pod publishes them while the mail integration is enabled"
         )
 
 

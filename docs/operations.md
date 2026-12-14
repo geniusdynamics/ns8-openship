@@ -102,18 +102,76 @@ What the module does:
 
 - starts the `db` and `mail` services with the image, environment, env files
   and volumes of the manifest - it pins no mail engine version of its own;
+- publishes the TCP ports of the `mail` service on the OpenShip pod and opens
+  them on the node firewall (see [Ports, DNS and firewall](#ports-dns-and-firewall));
 - moves the mail database to another loopback port when the manifest uses
   5432, which belongs to the OpenShip PostgreSQL of the same pod; the engine
   reconciles its configuration through `OPENSHIP_MAIL_DB_PORT`;
-- stops and removes the containers when the toggle is disabled;
+- stops and removes the containers when the toggle is disabled, and closes
+  the ports again;
 - backs up the manifest data that lives under the module home with the
   `openship-data` volume (see Backup and restore).
 
-What it does not manage: mail users, domains, aliases, DKIM keys, certificates,
-firewall or public SMTP/IMAP ports, and webmail. Webmail is a separate OpenShip
-webmail app: deploy and route it from OpenShip. Inbound SMTP from the internet
-needs the node firewall and a public address, which this module does not
-configure.
+What it does not manage: mail users, domains, aliases, DKIM keys, certificates
+and webmail. Webmail is a separate OpenShip webmail app: deploy and route it
+from OpenShip. The mail engine itself decides which ports it listens on; the
+module publishes and opens the ones the manifest declares.
+
+### Ports, DNS and firewall
+
+With mail enabled the module publishes the TCP ports of the `mail` service
+(the `ports:` entries of the manifest) on the OpenShip pod and opens the same
+host ports on the node firewall. When the service declares none, the standard
+mail ports of ns8-mail are used: 25 (SMTP), 110 (POP3), 143 (IMAP),
+465 (SMTPS), 587 (submission), 993 (IMAPS) and 995 (POP3S). A port bound to
+`127.0.0.1`/`::1` in the manifest is published on loopback only and never
+opened; UDP entries are ignored (only TCP is opened); the ports of the OpenShip
+services of the pod (3001, 4000, 5432, 6379) are never forwarded. Equal port
+ranges are published entry by entry.
+
+The engine runs in the OpenShip pod, which shares one network namespace: the
+engine binds the ports inside the pod and the pod forwards them on the node
+(`bin/create-pod` reads `MAIL_POD_PORTS` from the module environment). NS8
+lowers `net.ipv4.ip_unprivileged_port_start`, so the rootless module user can
+bind 25 and the other ports below 1024. With pasta (Podman 5+) the engine sees
+the real client addresses; with slirp4netns the pod uses its own port handler
+for the same reason. After changing the `ports:` of the manifest, configure
+the module again: the pod publishes are recreated then.
+
+The module declares the `node:fwadm` authorization. The public service is
+named after the instance:
+
+    firewall-cmd --info-service=openship1     # the opened ports
+    ss -Hltn 'sport = :25'                    # what actually listens
+
+DNS records of the mail domain (the OpenShip dashboard shows the exact
+values):
+
+- **MX** of the domain points to the mail host name, whose A/AAAA record is the
+  public address of this node;
+- **SPF** (`v=spf1 mx -all` or the dashboard value) authorizes the node;
+- **DKIM** (a TXT record per selector, from OpenShip's mail setup) signs the
+  outgoing mail;
+- **DMARC** (`_dmarc` TXT) tells receivers what to do with failures;
+- a **PTR** record of the node's public address matching the mail host name,
+  for receivers that reject forward-confirmed reverse DNS mismatches.
+
+What is exposed: every TCP port the manifest publishes (the standard mail
+ports above when it publishes none), on all addresses of the node, as long as
+mail is enabled. To close them, disable **Mail integration** in Settings (or
+run `configure-module` with `"mail_enabled": false`): the engine stops, its
+containers are removed, the public service is removed and the pod is recreated
+without the mail ports. Removing the module closes them too.
+
+Only one mail server can bind a given port on a node: if ns8-mail or another
+MTA already listens on 25, the OpenShip pod fails to start (the whole instance,
+not only mail). Check before enabling mail, and do not enable mail on several
+OpenShip instances of the same node.
+
+The enabled path cannot run in CI: it needs the real manifest written by
+OpenShip's mail setup and a mail host name with DNS. The Robot suite covers the
+disabled path only: configure with mail off succeeds and leaves no public
+service behind.
 
 A manifest that mounts data outside the module home is not covered by the NS8
 backup: those paths are the administrator's backup responsibility. The
@@ -234,3 +292,9 @@ Use `--preserve` to keep the volumes and the configuration.
 - **Port conflicts**: the three TCP ports are reserved by the node
   (`org.nethserver.tcp-ports-demand=3`) and appear in `state/environment` as
   `TCP_PORTS`/`DASHBOARD_TCP_PORT`/`API_TCP_PORT`; do not edit them by hand.
+- **The instance does not start after enabling mail**: another service of the
+  node holds a mail port, usually 25 of ns8-mail or another MTA
+  (`ss -Hltn 'sport = :25'`). `journalctl --user -u openship` shows the Podman
+  publish error. Stop the other mail server or reconfigure with
+  `"mail_enabled": false` (that removes the ports and the public service) and
+  start the instance again.

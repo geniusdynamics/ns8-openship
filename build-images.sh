@@ -57,8 +57,9 @@ buildah add "${container}" ui/dist /ui
 # rootfull=0 === rootless container
 # tcp-ports-demand=3: dashboard (Traefik target), API and the port reserved
 # for a future routing edge (see docs/architecture.md)
+# node:fwadm: the optional mail opens its SMTP/IMAP ports on the node firewall
 buildah config --entrypoint=/ \
-	--label="org.nethserver.authorizations=traefik@node:routeadm" \
+	--label="org.nethserver.authorizations=traefik@node:routeadm node:fwadm" \
 	--label="org.nethserver.tcp-ports-demand=3" \
 	--label="org.nethserver.rootfull=0" \
 	--label="org.nethserver.min-core=3.0.0" \

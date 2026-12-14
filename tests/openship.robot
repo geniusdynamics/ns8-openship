@@ -27,6 +27,17 @@ Secrets are private
     Should Be Equal As Integers    ${rc}  0
     Should Be Equal    ${output}    600 openship.env\n600 database.env\n600 api.env
 
+Mail public service is closed
+    # No node firewall service of this instance and no ports for the pod
+    ${rc} =    Execute Command    firewall-cmd --info-service=${module_id}
+    ...    return_rc=True  return_stdout=False
+    Should Not Be Equal As Integers    ${rc}    0
+    ${services} =    Execute Command    firewall-cmd --list-services
+    Should Not Contain    ${services}    ${module_id}
+    ${rc} =    Execute Command    runagent -m ${module_id} grep '^MAIL_POD_PORTS=' environment
+    ...    return_rc=True  return_stdout=False
+    Should Not Be Equal As Integers    ${rc}    0
+
 *** Test Cases ***
 Check if OpenShip is installed correctly
     ${output}  ${rc} =    Execute Command    add-module ${IMAGE_URL} 1
@@ -40,6 +51,10 @@ Check if OpenShip can be configured
     ...    api-cli run module/${module_id}/configure-module --data '{"host":"${HOST}","http2https":true,"lets_encrypt":false,"openship_public_url":"https://${HOST}","trust_proxy":true,"mail_enabled":false,"enable_local_hosting":false}'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
+
+Check that mail off opens no public service
+    # Mail is off by default: no firewall service, no published mail port
+    Mail public service is closed
 
 Check if the configuration reads back
     ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/get-configuration --data '{}'
@@ -74,6 +89,9 @@ Check if mail refuses to start without the host manifest
     ...    return_rc=True  return_stdout=False
     Should Not Be Equal As Integers    ${rc}    0
 
+Check that a refused mail enable opens no public service
+    Mail public service is closed
+
 Check if mail can be toggled off again
     ${rc} =    Execute Command
     ...    api-cli run module/${module_id}/configure-module --data '{"host":"${HOST}","http2https":true,"lets_encrypt":false,"mail_enabled":false}'
@@ -85,6 +103,9 @@ Check if mail can be toggled off again
     &{config} =    Evaluate    json.loads('''${output}''')    modules=json
     Should Not Be True    ${config.mail_enabled}
     Should Be Equal    ${config.mail_manifest_path}    /var/lib/openship/mail/compose.yaml
+
+Check that mail off closes the public service
+    Mail public service is closed
 
 Check if the instance settings round trip
     # Non-default values, written to api.env and read back by get-configuration
@@ -247,3 +268,8 @@ Check if OpenShip is removed correctly
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
+
+Check that removal closes the mail public service
+    ${rc} =    Execute Command    firewall-cmd --info-service=${module_id}
+    ...    return_rc=True  return_stdout=False
+    Should Not Be Equal As Integers    ${rc}    0

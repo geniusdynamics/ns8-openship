@@ -22,6 +22,14 @@ json.load(sys.stdin)
 # the module home go away.
 subprocess.run(["systemctl", "--user", "disable", "--now", "mail.service"], check=False)
 
+# Close the mail ports on the node firewall. Best effort: the module is going
+# away and an instance that never enabled mail has no public service.
+try:
+    if not agent.remove_public_service(os.environ["MODULE_ID"]):
+        print(agent.SD_WARNING + "Cannot remove the mail public service", file=sys.stderr)
+except Exception as exc:
+    print(agent.SD_WARNING + f"Cannot remove the mail public service: {exc}", file=sys.stderr)
+
 # An instance that was never configured has no route
 if not os.environ.get("TRAEFIK_HOST"):
     sys.exit(0)

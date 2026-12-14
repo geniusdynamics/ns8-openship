@@ -9,9 +9,11 @@
 # Apply the optional mail engine setting after the env files are written and
 # before the services start:
 # - mail on: the manifest data under the module home is added to the NS8
-#   backup (state-include.conf); paths outside it are the administrator's;
-# - mail off: those entries and the mail route are removed. mail.service is
-#   stopped and disabled by 80start_services.
+#   backup (state-include.conf); paths outside it are the administrator's.
+#   The ports the mail service publishes are stored for the pod (it binds
+#   them) and opened on the node firewall (node:fwadm);
+# - mail off: those entries, the public service and the mail route are
+#   removed. mail.service is stopped and disabled by 80start_services.
 #
 
 import json
@@ -28,6 +30,16 @@ import mail_manifest
 data = json.load(sys.stdin)
 enabled = bool(data.get("mail_enabled", False))
 manifest_path = (data.get("mail_manifest_path") or "").strip() or mail_manifest.DEFAULT_MANIFEST_PATH
+
+
+def close_public_service():
+    """Remove the mail public service; never fails the action."""
+    try:
+        if not agent.remove_public_service(os.environ["MODULE_ID"]):
+            print(agent.SD_WARNING + "Cannot remove the mail public service", file=sys.stderr)
+    except Exception as exc:
+        print(agent.SD_WARNING + f"Cannot remove the mail public service: {exc}", file=sys.stderr)
+
 
 if enabled:
     try:
@@ -48,7 +60,25 @@ if enabled:
         )
         sys.exit(2)
     mail_manifest.configure_backup(manifest, resolved, True)
+    # The mail engine runs in the OpenShip pod: a pod shares one network
+    # namespace, so the engine binds these ports there and the pod publishes
+    # them (bin/create-pod reads MAIL_POD_PORTS). The firewall opens the host
+    # ports that are not bound to loopback.
+    ports = mail_manifest.manifest_mail_ports(manifest, mail_manifest.manifest_env(manifest, resolved))
+    agent.set_env("MAIL_POD_PORTS", mail_manifest.ports_env(ports))
+    public_ports = mail_manifest.public_port_list(ports)
+    if public_ports:
+        agent.assert_exp(
+            agent.add_public_service(os.environ["MODULE_ID"], public_ports, replace_ports=True),
+            "Cannot open the mail ports on the node firewall",
+        )
+    else:
+        # Every port is loopback-only: nothing may stay open from before.
+        close_public_service()
 else:
+    agent.unset_env("MAIL_POD_PORTS")
+    # Close the mail ports: no public service survives a disabled mail engine.
+    close_public_service()
     mail_manifest.configure_backup(None, None, False)
     # The mail engine publishes no HTTP route (webmail is a separate OpenShip
     # app), but delete the reserved route name anyway: it is idempotent and a

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Open the mail ports of an instance that had the mail integration enabled
+# before this release: earlier versions ran the engine inside the pod without
+# publishing or opening anything. 20restart restarts the pod afterwards and
+# picks MAIL_POD_PORTS up from the environment.
+#
+
+import os
+import sys
+
+import agent
+
+if os.environ.get("MAIL_ENABLED") != "1":
+    agent.unset_env("MAIL_POD_PORTS")
+    sys.exit(0)
+
+sys.path.insert(0, os.path.join(os.environ["AGENT_INSTALL_DIR"], "bin"))
+
+import mail_manifest
+
+manifest_path = os.environ.get("MAIL_MANIFEST_PATH", mail_manifest.DEFAULT_MANIFEST_PATH)
+try:
+    resolved, manifest = mail_manifest.validate(manifest_path)
+    ports = mail_manifest.manifest_mail_ports(manifest, mail_manifest.manifest_env(manifest, resolved))
+except mail_manifest.ManifestError as exc:
+    print(agent.SD_WARNING + f"The mail ports stay closed: {exc.message}", file=sys.stderr)
+    sys.exit(0)
+
+agent.set_env("MAIL_POD_PORTS", mail_manifest.ports_env(ports))
+public_ports = mail_manifest.public_port_list(ports)
+if public_ports:
+    try:
+        if not agent.add_public_service(os.environ["MODULE_ID"], public_ports, replace_ports=True):
+            print(agent.SD_WARNING + "Cannot open the mail ports: run configure-module", file=sys.stderr)
+    except Exception as exc:
+        print(agent.SD_WARNING + f"Cannot open the mail ports: {exc}", file=sys.stderr)
