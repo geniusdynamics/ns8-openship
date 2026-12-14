@@ -28,6 +28,7 @@ for evar in [
     "TRUST_PROXY",
     "MAIL_ENABLED",
     "LOCAL_HOSTING_ENABLED",
+    "TRAEFIK_ADDITIONAL_DOMAINS",
 ]:
     if evar in original_environment:
         agent.set_env(evar, original_environment[evar])

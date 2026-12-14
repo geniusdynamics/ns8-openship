@@ -40,6 +40,16 @@ API is reached by the dashboard inside the pod. The route is created by
 `configure-module/20configure_traefik` with `http2https` and `lets_encrypt`
 from the configuration.
 
+### Additional domains
+
+`additional_domains` (default `[]`) adds one NS8 Traefik route per host,
+named `<MODULE_ID>-domain-<sanitized domain>`, all pointing to the dashboard
+port with the same `http2https`/`lets_encrypt` settings. Domains are
+lower-cased, deduplicated and validated (LDH labels); the main host is
+ignored. Routes of domains removed from the list are deleted on configure,
+and all of them are deleted by `destroy-module`. Traefik terminates TLS for
+them exactly as for the main host (the ns8-wikijs/ns8-typo3 model).
+
 ### Why no edge in v1
 
 Upstream runs `openship-edge` (OpenResty) with **host networking** bound to

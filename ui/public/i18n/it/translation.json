@@ -45,7 +45,9 @@
         "domain_already_used_in_traefik": "Domain already used in traefik",
         "host_pattern": "Must be a valid fully qualified domain name",
         "host_format": "Must be a valid fully qualified domain name",
-        "invalid_url": "Must be an http:// or https:// URL"
+        "invalid_url": "Must be an http:// or https:// URL",
+        "additional_domains": "Additional domains",
+        "invalid_domain": "Must be a valid domain name"
     },
     "error": {
         "error": "Errore",

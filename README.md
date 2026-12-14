@@ -33,6 +33,7 @@ From the module UI, or:
 | `trust_proxy` | `true` | Trust the client IP forwarded by Traefik |
 | `mail_enabled` | `false` | Store the mail engine/webmail preference (not wired in v1) |
 | `enable_local_hosting` | `false` | Mount the module's Podman socket so OpenShip can deploy containers on this node |
+| `additional_domains` | `[]` | Other host names routed by NS8 Traefik to the dashboard |
 
 ## Get configuration
 

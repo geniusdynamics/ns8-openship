@@ -11,7 +11,8 @@
             "openship_public_url": "https://openship.domain.org",
             "trust_proxy": true,
             "mail_enabled": false,
-            "enable_local_hosting": false
+            "enable_local_hosting": false,
+            "additional_domains": ["app.openship.domain.org"]
         }
     ],
     "type": "object",
@@ -57,6 +58,15 @@
             "title": "Allow local hosting",
             "description": "Mount this instance's Podman socket in OpenShip so it can deploy containers on this node; off by default",
             "default": false
+        },
+        "additional_domains": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "title": "Additional domains",
+            "description": "Other host names served by NS8 Traefik towards the OpenShip dashboard, each with its own certificate",
+            "default": []
         }
     }
 }

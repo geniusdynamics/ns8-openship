@@ -9,6 +9,7 @@
 
 import json
 import os
+import re
 import sys
 
 import agent
@@ -30,3 +31,12 @@ response = agent.tasks.run(
     data={"instance": os.environ["MODULE_ID"]},
 )
 agent.assert_exp(response["exit_code"] == 0, "Cannot delete the Traefik route")
+
+# Remove the routes of the additional domains
+for domain in [d for d in os.environ.get("TRAEFIK_ADDITIONAL_DOMAINS", "").split(",") if d]:
+    response = agent.tasks.run(
+        agent_id=traefik_id,
+        action="delete-route",
+        data={"instance": os.environ["MODULE_ID"] + "-domain-" + re.sub(r"[^a-z0-9]+", "-", domain)},
+    )
+    agent.assert_exp(response["exit_code"] == 0, f"Cannot delete the route of {domain}")
