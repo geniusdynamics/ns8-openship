@@ -1,0 +1,44 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# This systemd unit creates the OpenShip pod.
+# Most parts of this file come from podman-generate-systemd.
+#
+# The pod publishes on loopback only (no public port):
+# - DASHBOARD_TCP_PORT: the OpenShip dashboard, the NS8 Traefik route target;
+# - API_TCP_PORT: the OpenShip API, for debugging and future NS8 routes;
+# - EDGE_TCP_PORT is reserved for a future routing edge but not published in
+#   v1 (see docs/architecture.md).
+#
+
+[Unit]
+Description=Podman openship.service
+Requires=postgres-app.service redis-app.service api.service dashboard.service
+Before=postgres-app.service redis-app.service api.service dashboard.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=-%S/state/environment
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/openship.pid %t/openship.pod-id
+ExecStartPre=/usr/bin/podman pod create --infra-conmon-pidfile %t/openship.pid \
+    --pod-id-file %t/openship.pod-id \
+    --name openship \
+    --add-host postgres:127.0.0.1 \
+    --add-host redis:127.0.0.1 \
+    --add-host api:127.0.0.1 \
+    --publish 127.0.0.1:${DASHBOARD_TCP_PORT}:3001 \
+    --publish 127.0.0.1:${API_TCP_PORT}:4000 \
+    --replace
+ExecStart=/usr/bin/podman pod start --pod-id-file %t/openship.pod-id
+ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/openship.pod-id -t 30
+ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file %t/openship.pod-id
+PIDFile=%t/openship.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

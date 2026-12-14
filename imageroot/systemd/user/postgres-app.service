@@ -1,0 +1,41 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman postgres-app.service
+BindsTo=openship.service
+After=openship.service
+Before=api.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/postgres-app.pid %t/postgres-app.ctr-id
+ExecStartPre=/bin/mkdir -p %S/state/restore
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/postgres-app.pid \
+    --cidfile %t/postgres-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openship.pod-id --replace -d --name postgres-app \
+    --env-file database.env \
+    --volume postgres-data:/var/lib/postgresql/data:Z \
+    --volume %S/state/restore/:/docker-entrypoint-initdb.d/:Z \
+    --env TZ=UTC \
+    ${POSTGRES_IMAGE}
+# Report the unit started only once PostgreSQL accepts TCP connections (the
+# init server of a new database listens only on its socket)
+ExecStartPost=/usr/bin/bash -c "for i in $$(seq 1 90); do podman exec postgres-app pg_isready -h 127.0.0.1 -U openship && exit 0; sleep 2; done; exit 1"
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/postgres-app.ctr-id -t 10
+ExecReload=/usr/bin/podman kill -s HUP postgres-app
+SyslogIdentifier=%u
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/postgres-app.ctr-id
+PIDFile=%t/postgres-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

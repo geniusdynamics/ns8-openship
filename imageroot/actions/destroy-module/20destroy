@@ -1,1 +1,32 @@
-# Placeholder, see bug NethServer/dev#7058
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Remove the Traefik route of the dashboard host
+
+import json
+import os
+import sys
+
+import agent
+import agent.tasks
+
+json.load(sys.stdin)
+
+# An instance that was never configured has no route
+if not os.environ.get("TRAEFIK_HOST"):
+    sys.exit(0)
+
+traefik_id = agent.resolve_agent_id("traefik@node")
+if traefik_id is None:
+    sys.exit(0)
+
+response = agent.tasks.run(
+    agent_id=traefik_id,
+    action="delete-route",
+    data={"instance": os.environ["MODULE_ID"]},
+)
+agent.assert_exp(response["exit_code"] == 0, "Cannot delete the Traefik route")

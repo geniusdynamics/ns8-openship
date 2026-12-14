@@ -1,40 +1,51 @@
 #!/usr/bin/env python3
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Store the OpenShip settings that are not secrets. The env files of the
+# containers are written by 30write_env_files.
 #
 
 import json
 import sys
+from urllib.parse import urlsplit
+
 import agent
 
-# Try to parse the stdin as JSON.
-# If parsing fails, output everything to stderr
 data = json.load(sys.stdin)
-# Setup default values
-host = data.get("host")
-h2hs = data.get("http2https", True)
+
+host = data["host"]
+# Defaults for a request that does not carry the optional fields.
+http2https = data.get("http2https", True)
+lets_encrypt = data.get("lets_encrypt", False)
+
+public_url = (data.get("openship_public_url") or "").strip().rstrip("/")
+if not public_url:
+    public_url = f"https://{host}"
+parsed = urlsplit(public_url)
+if (
+    parsed.scheme not in ("http", "https")
+    or not parsed.netloc
+    or parsed.path
+    or parsed.query
+    or parsed.fragment
+):
+    agent.set_status("validation-failed")
+    json.dump(
+        [{"field": "openship_public_url", "parameter": "openship_public_url",
+          "value": public_url, "error": "invalid_url"}],
+        fp=sys.stdout,
+    )
+    sys.exit(2)
 
 agent.set_env("TRAEFIK_HOST", host)
-agent.set_env("TRAEFIK_HTTP2HTTPS", h2hs)
-
-
-#This is specific to you module, so you need to change it accordingly.
-# we read a json stdin {"vars1":true, "var2":"foo", "vars3": 3} and we writ it to .config/state/environment
-# Upper case to set environment variable and minor case to read from stdin
-
-# this values must exists in the json stdin
-# agent.set_env("MAIL_SERVER", data["mail_server"])
-# agent.set_env("LDAP_DOMAIN", data["ldap_domain"])
-
-# you can add default values for the following variables
-# agent.set_env("MAIL_DOMAIN",data.get("mail_domain",""))
-# agent.set_env("WOWORKERSCOUNT",data.get("workers_count",3))
-# agent.set_env("AUXILIARYACCOUNT",data.get("auxiliary_account",True))
-# agent.set_env("ACTIVESYNC",data.get("activesync",False))
-
-
-# Make sure everything is saved inside the environment file
-# just before starting systemd unit
-#agent.dump_env()
+agent.set_env("TRAEFIK_HTTP2HTTPS", "True" if http2https else "False")
+agent.set_env("TRAEFIK_LETS_ENCRYPT", "True" if lets_encrypt else "False")
+agent.set_env("OPENSHIP_PUBLIC_URL", public_url)
+agent.set_env("TRUST_PROXY", "true" if data.get("trust_proxy", True) else "false")
+agent.set_env("MAIL_ENABLED", "1" if data.get("mail_enabled", False) else "0")
+agent.set_env("LOCAL_HOSTING_ENABLED", "1" if data.get("enable_local_hosting", False) else "0")

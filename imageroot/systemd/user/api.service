@@ -1,0 +1,29 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman api.service
+BindsTo=openship.service
+After=openship.service postgres-app.service redis-app.service
+Before=dashboard.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/api.pid %t/api.ctr-id
+# The optional Podman socket mount for local hosting is in the helper
+ExecStart=runagent start-api
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/api.ctr-id -t 30
+ExecReload=/usr/bin/podman kill -s HUP api
+SyslogIdentifier=%u
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/api.ctr-id
+PIDFile=%t/api.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

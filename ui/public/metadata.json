@@ -1,19 +1,22 @@
 {
-  "name": "kickstart",
+  "name": "openship",
   "description": {
-    "en": "My kickstart module"
+    "en": "OpenShip is a self-hosted platform to build, deploy and run your applications and databases on your own servers."
   },
-  "categories": [],
+  "categories": [
+    "development",
+    "system_administration"
+  ],
   "authors": [
     {
-      "name": "Name Surname",
-      "email": "author@yourmail.org"
+      "name": "Genius Dynamics",
+      "email": "support@genius.ke"
     }
   ],
   "docs": {
-    "documentation_url": "https://docs.kickstart.com/",
-    "bug_url": "https://github.com/NethServer/dev",
-    "code_url": "https://github.com/author/ns8-kickstart"
+    "documentation_url": "https://openship.io/docs/",
+    "bug_url": "https://github.com/geniusdynamics/ns8-openship/issues",
+    "code_url": "https://github.com/geniusdynamics/ns8-openship"
   },
-  "source": "ghcr.io/nethserver/kickstart"
+  "source": "ghcr.io/geniusdynamics/openship"
 }

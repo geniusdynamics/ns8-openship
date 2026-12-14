@@ -1,37 +1,75 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
+
+# Load the PostgreSQL dump of the backup into the database volume, through an
+# ephemeral PostgreSQL container: its entrypoint initializes a fresh database
+# and sources the restore script below, which reads the dump from stdin.
+# Runs before the services start.
 
 set -e -o pipefail
 exec 1>&2 # Redirect any output to the journal (stderr)
 
-mkdir -vp restore
-cat - >restore/kickstart_restore.sh <<'EOS'
-# Read dump file from standard input:
-pg_restore --no-owner --no-privileges -U postgres -d kickstart
-ec=$?
+dump_file="openship.pg_dump"
+restore_dir="restore"
+restore_script="${restore_dir}/zz_openship_restore.sh"
+
+if [[ ! -s "${dump_file}" ]]; then
+    echo "No PostgreSQL dump in this backup: the restored instance starts with an empty database"
+    exit 0
+fi
+
+# Validate the custom-format archive before touching the destination volume.
+podman run \
+    --rm \
+    --network=none \
+    --volume="${PWD}:/backup:Z,ro" \
+    "${POSTGRES_IMAGE}" \
+    pg_restore --list "/backup/${dump_file}" >/dev/null
+
+mkdir -p "${restore_dir}"
+chmod 0755 "${restore_dir}"
+rm -f "${restore_script}"
+cat >"${restore_script}" <<'EOS'
+#!/bin/bash
+restore_status=0
+pg_restore \
+    --exit-on-error \
+    --no-owner \
+    --no-privileges \
+    --username="$POSTGRES_USER" \
+    --dbname="$POSTGRES_DB" || restore_status=$?
+# The restore container is transient: stop the temporary postmaster and
+# return the exact pg_restore status to the NS8 restore action.
 docker_temp_server_stop
-exit $ec
+exit "$restore_status"
 EOS
 
-# Override the image /docker-entrypoint-initdb.d contents, to restore the
-# DB dump file. The container will be stopped at the end
+# The official image sources non-executable *.sh init files. Rootless bind
+# mount ownership maps this host file to container root, so postgres needs
+# traversal and read permissions.
+chmod 0644 "${restore_script}"
+
+# A leftover database would make the entrypoint skip the init scripts and
+# silently ignore the dump: the dump is authoritative, start from a fresh
+# volume.
+if podman volume inspect postgres-data >/dev/null 2>&1; then
+    podman volume rm -f postgres-data
+fi
 
 podman run \
     --rm \
     --interactive \
     --network=none \
-    --volume=./restore:/docker-entrypoint-initdb.d/:Z \
+    --volume="./${restore_dir}:/docker-entrypoint-initdb.d/:Z" \
     --volume=postgres-data:/var/lib/postgresql/data:Z \
     --replace --name=restore_db \
-    --env POSTGRES_USER=postgres \
-    --env POSTGRES_PASSWORD=Nethesis,1234 \
-    --env POSTGRES_DB=kickstart \
+    --env-file=database.env \
     --env TZ=UTC \
-    "${POSTGRES_IMAGE}" < kickstart.pg_dump
+    "${POSTGRES_IMAGE}" <"${dump_file}"
 
-# If the restore is successful, clean up:
-rm -rfv restore/ kickstart.pg_dump
+# If the restore succeeded, clean up:
+rm -rfv "${restore_dir}/" "${dump_file}"

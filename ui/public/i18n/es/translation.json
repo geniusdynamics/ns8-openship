@@ -12,10 +12,27 @@
         "validation_error": "Fallo en la validación"
     },
     "settings": {
-        "test_field": "Campo de prueba",
         "configure_instance": "Configurar {instance}",
         "save": "Guardar",
-        "title": "Ajustes"
+        "title": "Ajustes",
+        "openship_fqdn": "OpenShip hostname (FQDN)",
+        "public_url": "Public URL",
+        "lets_encrypt": "Request LE Certificate",
+        "http_to_https": "Force HTTPS",
+        "trust_proxy": "Trust the proxy",
+        "mail_enabled": "Mail integration",
+        "mail_enabled_hint": "OpenShip can connect to a mail engine and webmail. This version only stores the preference.",
+        "local_hosting": "Allow local hosting",
+        "local_hosting_hint": "Mount this instance's Podman socket so OpenShip can deploy containers on this node.",
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "advanced": "Advanced",
+        "configuring": "Configuring",
+        "instance_configuration": "Configure OpenShip",
+        "domain_already_used_in_traefik": "Domain already used in traefik",
+        "host_pattern": "Must be a valid fully qualified domain name",
+        "host_format": "Must be a valid fully qualified domain name",
+        "invalid_url": "Must be an http:// or https:// URL"
     },
     "common": {
         "required": "Obligatorio",
@@ -36,7 +53,11 @@
         "title": "Estado",
         "installation_node": "Nodo de instalación",
         "node": "Nodo",
-        "no_volumes": "No hay volúmenes"
+        "no_volumes": "No hay volúmenes",
+        "openship_webapp": "OpenShip web app",
+        "not_configured": "Not configured",
+        "open_webapp": "Open OpenShip",
+        "configure": "Configure"
     },
     "about": {
         "title": "Acerca de"

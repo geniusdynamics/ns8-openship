@@ -1,5 +1,5 @@
 <!--
-  Copyright (C) 2022 Nethesis S.r.l.
+  Copyright (C) 2026 Genius Dynamics
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
 <template>
@@ -24,13 +24,22 @@
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
             <cv-text-input
-              :label="$t('settings.kickstart_fqdn')"
-              placeholder="kickstart.example.org"
+              :label="$t('settings.openship_fqdn')"
+              placeholder="openship.example.org"
               v-model.trim="host"
               class="mg-bottom"
               :invalid-message="$t(error.host)"
               :disabled="loading.getConfiguration || loading.configureModule"
               ref="host"
+            >
+            </cv-text-input>
+            <cv-text-input
+              :label="$t('settings.public_url')"
+              placeholder="https://openship.example.org"
+              v-model.trim="openshipPublicUrl"
+              class="mg-bottom"
+              :invalid-message="$t(error.openship_public_url)"
+              :disabled="loading.getConfiguration || loading.configureModule"
             >
             </cv-text-input>
             <NsToggle
@@ -94,11 +103,64 @@
                 $t("settings.enabled")
               }}</template>
             </cv-toggle>
+            <cv-toggle
+              value="trustProxy"
+              :label="$t('settings.trust_proxy')"
+              v-model="isTrustProxyEnabled"
+              :disabled="loading.getConfiguration || loading.configureModule"
+              class="mg-bottom"
+            >
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </cv-toggle>
             <!-- advanced options -->
             <cv-accordion ref="accordion" class="maxwidth mg-bottom">
               <cv-accordion-item :open="toggleAccordion[0]">
                 <template slot="title">{{ $t("settings.advanced") }}</template>
-                <template slot="content"> </template>
+                <template slot="content">
+                  <cv-toggle
+                    value="mailEnabled"
+                    :label="$t('settings.mail_enabled')"
+                    v-model="isMailEnabled"
+                    :disabled="
+                      loading.getConfiguration || loading.configureModule
+                    "
+                    class="mg-bottom"
+                  >
+                    <template slot="text-left">{{
+                      $t("settings.disabled")
+                    }}</template>
+                    <template slot="text-right">{{
+                      $t("settings.enabled")
+                    }}</template>
+                  </cv-toggle>
+                  <div class="mg-bottom">
+                    {{ $t("settings.mail_enabled_hint") }}
+                  </div>
+                  <cv-toggle
+                    value="localHosting"
+                    :label="$t('settings.local_hosting')"
+                    v-model="isLocalHostingEnabled"
+                    :disabled="
+                      loading.getConfiguration || loading.configureModule
+                    "
+                    class="mg-bottom"
+                  >
+                    <template slot="text-left">{{
+                      $t("settings.disabled")
+                    }}</template>
+                    <template slot="text-right">{{
+                      $t("settings.enabled")
+                    }}</template>
+                  </cv-toggle>
+                  <div class="mg-bottom">
+                    {{ $t("settings.local_hosting_hint") }}
+                  </div>
+                </template>
               </cv-accordion-item>
             </cv-accordion>
             <cv-row v-if="error.configureModule">
@@ -186,12 +248,17 @@ export default {
         page: "settings",
       },
       status: {},
+      toggleAccordion: [false],
       validationErrorDetails: [],
       urlCheckInterval: null,
       host: "",
+      openshipPublicUrl: "",
       isLetsEncryptEnabled: false,
       isLetsEncryptCurrentlyEnabled: false,
       isHttpToHttpsEnabled: true,
+      isTrustProxyEnabled: true,
+      isMailEnabled: false,
+      isLocalHostingEnabled: false,
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -201,6 +268,7 @@ export default {
         getConfiguration: "",
         configureModule: "",
         host: "",
+        openship_public_url: "",
         lets_encrypt: "",
         http2https: "",
         getStatus: false,
@@ -322,9 +390,13 @@ export default {
     getConfigurationCompleted(taskContext, taskResult) {
       const config = taskResult.output;
       this.host = config.host;
+      this.openshipPublicUrl = config.openship_public_url;
       this.isLetsEncryptEnabled = config.lets_encrypt;
       this.isLetsEncryptCurrentlyEnabled = config.lets_encrypt;
       this.isHttpToHttpsEnabled = config.http2https;
+      this.isTrustProxyEnabled = config.trust_proxy;
+      this.isMailEnabled = config.mail_enabled;
+      this.isLocalHostingEnabled = config.enable_local_hosting;
 
       this.loading.getConfiguration = false;
       this.focusElement("host");
@@ -365,8 +437,6 @@ export default {
       }
     },
     async configureModule() {
-      this.error.test_imap = false;
-      this.error.test_smtp = false;
       const isValidationOk = this.validateConfigureModule();
       if (!isValidationOk) {
         return;
@@ -400,6 +470,10 @@ export default {
             host: this.host,
             lets_encrypt: this.isLetsEncryptEnabled,
             http2https: this.isHttpToHttpsEnabled,
+            openship_public_url: this.openshipPublicUrl,
+            trust_proxy: this.isTrustProxyEnabled,
+            mail_enabled: this.isMailEnabled,
+            enable_local_hosting: this.isLocalHostingEnabled,
           },
           extra: {
             title: this.$t("settings.instance_configuration", {
@@ -439,7 +513,6 @@ export default {
 .mg-bottom {
   margin-bottom: $spacing-06;
 }
-
 .maxwidth {
   max-width: 38rem;
 }

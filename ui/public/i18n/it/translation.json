@@ -18,13 +18,34 @@
         "app_instance": "Istanza app",
         "app_volumes": "Volume app|Volumi app",
         "installation_node": "Nodo",
-        "mount": "Percorso di mount"
+        "mount": "Percorso di mount",
+        "openship_webapp": "OpenShip web app",
+        "not_configured": "Not configured",
+        "open_webapp": "Open OpenShip",
+        "configure": "Configure"
     },
     "settings": {
         "save": "Salva",
         "title": "Impostazioni",
         "configure_instance": "Configura {instance}",
-        "test_field": "Campo di test"
+        "openship_fqdn": "OpenShip hostname (FQDN)",
+        "public_url": "Public URL",
+        "lets_encrypt": "Request LE Certificate",
+        "http_to_https": "Force HTTPS",
+        "trust_proxy": "Trust the proxy",
+        "mail_enabled": "Mail integration",
+        "mail_enabled_hint": "OpenShip can connect to a mail engine and webmail. This version only stores the preference.",
+        "local_hosting": "Allow local hosting",
+        "local_hosting_hint": "Mount this instance's Podman socket so OpenShip can deploy containers on this node.",
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "advanced": "Advanced",
+        "configuring": "Configuring",
+        "instance_configuration": "Configure OpenShip",
+        "domain_already_used_in_traefik": "Domain already used in traefik",
+        "host_pattern": "Must be a valid fully qualified domain name",
+        "host_format": "Must be a valid fully qualified domain name",
+        "invalid_url": "Must be an http:// or https:// URL"
     },
     "error": {
         "error": "Errore",

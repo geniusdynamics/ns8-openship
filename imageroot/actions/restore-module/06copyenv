@@ -1,22 +1,35 @@
 #!/usr/bin/env python3
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Restore the non-secret environment from the backup. The secrets are in the
+# env files that Restic restored in state/ (state-include.conf).
+# The TCP ports are NOT copied: the restored instance gets its own.
 #
 
 import sys
 import json
+
 import agent
 
 request = json.load(sys.stdin)
 
-original_environment = request['environment']
+original_environment = request["environment"]
 
 for evar in [
-        "TRAEFIK_HOST",
-        "TRAEFIK_HTTP2HTTPS",
-    ]:
-    agent.set_env(evar, original_environment[evar])
+    "TRAEFIK_HOST",
+    "TRAEFIK_HTTP2HTTPS",
+    "TRAEFIK_LETS_ENCRYPT",
+    "OPENSHIP_PUBLIC_URL",
+    "TRUST_PROXY",
+    "MAIL_ENABLED",
+    "LOCAL_HOSTING_ENABLED",
+]:
+    if evar in original_environment:
+        agent.set_env(evar, original_environment[evar])
 
 agent.dump_env()

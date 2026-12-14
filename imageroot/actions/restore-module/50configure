@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Reconfigure the restored instance: Traefik route, ports and env files.
+# Let's Encrypt stays off: the DNS may not point to this node yet.
+#
+
+import json
+import os
+import sys
+
+import agent
+import agent.tasks
+
+request = json.load(sys.stdin)
+# The environment of the backup, as restored by 06copyenv into the module
+# environment file. os.environ is the fallback for the values the core
+# injects into the restore action.
+renv = request.get("environment", {})
+
+
+def setting(key, default=""):
+    return renv.get(key) or os.environ.get(key, default)
+
+
+host = setting("TRAEFIK_HOST")
+if not host:
+    print("The backup has no host: the restored instance stays unconfigured", file=sys.stderr)
+    sys.exit(0)
+
+configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data={
+    "host": host,
+    "http2https": setting("TRAEFIK_HTTP2HTTPS", "True").lower() == "true",
+    "lets_encrypt": False,
+    "openship_public_url": setting("OPENSHIP_PUBLIC_URL"),
+    "trust_proxy": setting("TRUST_PROXY", "true").lower() == "true",
+    "mail_enabled": setting("MAIL_ENABLED", "0") == "1",
+    "enable_local_hosting": setting("LOCAL_HOSTING_ENABLED", "0") == "1",
+})
+agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")

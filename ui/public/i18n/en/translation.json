@@ -19,26 +19,33 @@
     "no_services": "No services",
     "no_images": "No images",
     "no_volumes": "No volumes",
-    "kickstart_webapp": "kickstart webapp",
+    "openship_webapp": "OpenShip web app",
     "not_configured": "Not configured",
-    "open_webapp": "Open kickstart",
+    "open_webapp": "Open OpenShip",
     "configure": "Configure"
   },
   "settings": {
     "title": "Settings",
     "configure_instance": "Configure {instance}",
     "save": "Save",
-    "kickstart_fqdn": "kickstart hostname (FQDN)",
+    "openship_fqdn": "OpenShip hostname (FQDN)",
+    "public_url": "Public URL",
     "lets_encrypt": "Request LE Certificate",
     "http_to_https": "Force HTTPS",
+    "trust_proxy": "Trust the proxy",
+    "mail_enabled": "Mail integration",
+    "mail_enabled_hint": "OpenShip can connect to a mail engine and webmail. This version only stores the preference.",
+    "local_hosting": "Allow local hosting",
+    "local_hosting_hint": "Mount this instance's Podman socket so OpenShip can deploy containers on this node.",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "advanced": "Advanced",
     "configuring": "Configuring",
-    "instance_configuration": "Configure kickstart",
+    "instance_configuration": "Configure OpenShip",
     "domain_already_used_in_traefik": "Domain already used in traefik",
     "host_pattern": "Must be a valid fully qualified domain name",
-    "host_format": "Must be a valid fully qualified domain name"
+    "host_format": "Must be a valid fully qualified domain name",
+    "invalid_url": "Must be an http:// or https:// URL"
   },
   "about": {
     "title": "About"

@@ -1,8 +1,10 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-rm -vf kickstart.pg_dump
+# Runs after the Restic backup: the dump is temporary, the backup has it.
+
+rm -vf openship.pg_dump
