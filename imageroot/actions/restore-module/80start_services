@@ -1,0 +1,28 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+set -e
+
+# Redirect any output to the journal (stderr)
+exec 1>&2
+
+# A backup of a never-configured instance has no port settings: leave the
+# services down, the administrator configures the instance again.
+if [ -z "${TRAEFIK_HOST:-}" ] || [ -z "${DASHBOARD_TCP_PORT:-}" ]; then
+    echo "No configuration in the backup: services are left stopped"
+    exit 0
+fi
+
+if [ "${LOCAL_HOSTING_ENABLED:-0}" = "1" ]; then
+    systemctl --user enable --now podman.socket
+else
+    systemctl --user disable --now podman.socket
+fi
+
+# List every unit: restarting the pod alone does not restart its containers
+systemctl --user enable openship.service
+systemctl --user restart openship.service postgres-app.service redis-app.service api.service dashboard.service

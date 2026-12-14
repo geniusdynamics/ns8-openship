@@ -1,0 +1,114 @@
+# Architecture
+
+The module packages the **self-hosted OpenShip 2.1.0 control plane** as a
+rootless NethServer 8 module instance. The upstream reference is
+`docker/docker-compose.yml` of the OpenShip repository (the root
+`docker-compose.yml` is the SaaS control plane and is not used here).
+
+## Containers
+
+One rootless Podman pod per instance, named `openship`:
+
+| Container   | Image                                      | Listens | Notes |
+|-------------|--------------------------------------------|---------|-------|
+| `postgres-app` | `docker.io/postgres:16.16-alpine`        | 5432    | `PGDATA=/var/lib/postgresql/data/pgdata`, user and database `openship` |
+| `redis-app` | `docker.io/redis:7.4.7-alpine`              | 6379    | `--appendonly yes`, queue, cache and rate limit |
+| `api`       | `ghcr.io/oblien/openship-api:2.1.0`         | 4000    | `PORT=4000`, migrates PostgreSQL on boot |
+| `dashboard` | `ghcr.io/oblien/openship-dashboard:2.1.0`   | 3001    | `PORT=3001`, `HOSTNAME=0.0.0.0`, `INTERNAL_API_URL=http://api:4000` |
+
+All containers share the pod network namespace: they reach each other on
+`127.0.0.1`. The upstream compose file uses service DNS names (`postgres`,
+`redis`, `api`); the module keeps those exact values in the environment and
+maps the names to `127.0.0.1` in the containers' `/etc/hosts` with
+`--add-host`, so `DATABASE_URL`, `REDIS_URL` and `INTERNAL_API_URL` are the
+same strings as upstream.
+
+## Ports and routing
+
+The module reserves **three TCP ports** (`org.nethserver.tcp-ports-demand=3`,
+read from `TCP_PORTS` in `configure-module/05ports`):
+
+| Port | Environment variable | Use |
+|------|----------------------|-----|
+| 0 | `DASHBOARD_TCP_PORT` | published as `127.0.0.1:<port>:3001`, the NS8 Traefik route target |
+| 1 | `API_TCP_PORT` | published as `127.0.0.1:<port>:4000`, debugging and future NS8 routes |
+| 2 | `EDGE_TCP_PORT` | reserved, **not published in v1** |
+
+Nothing is published on a public interface. NS8 Traefik terminates TLS for
+the dashboard host and forwards to `http://127.0.0.1:<dashboard port>`; the
+API is reached by the dashboard inside the pod. The route is created by
+`configure-module/20configure_traefik` with `http2https` and `lets_encrypt`
+from the configuration.
+
+### Why no edge in v1
+
+Upstream runs `openship-edge` (OpenResty) with **host networking** bound to
+80/443 to route deployed applications and manage certificates. A rootless NS8
+module user cannot bind 80/443, and those ports belong to NS8 Traefik anyway.
+The edge therefore does not run in this version: the pod is already prepared
+for it (reserved `EDGE_TCP_PORT`, `openship-data` volume), and application
+routing will be implemented with NS8 HTTP routes towards the application
+ports, or with the edge on the reserved high port behind Traefik.
+
+## Secrets
+
+Generated once by `imageroot/bin/write-env-files` with
+`secrets.token_hex(32)` (PostgreSQL password: 16 bytes):
+
+- `state/database.env` (0600): `POSTGRES_USER`, `POSTGRES_DB`,
+  `POSTGRES_PASSWORD`, `PGDATA`
+- `state/openship.env` (0600): `BETTER_AUTH_SECRET`, `INTERNAL_TOKEN`
+
+The derived `state/api.env` and `state/dashboard.env` (0600) are rebuilt from
+them on every configure. Secrets are never written to the module environment
+(Redis), never on a command line and never returned by `get-configuration`.
+`api.env` holds `DATABASE_URL` with the PostgreSQL password, so it is written
+as a file too and injected with `--env-file`.
+
+## Storage
+
+| Volume | Mounted in | Backed up |
+|--------|------------|-----------|
+| `postgres-data` | `postgres-app:/var/lib/postgresql/data` | no: `state/openship.pg_dump` is the consistent copy |
+| `redis-data` | `redis-app:/data` | no: queue and cache are disposable |
+| `openship-data` | `api:/var/lib/openship` | yes: routing/static state for the future edge |
+
+## Configuration environment
+
+Non-secret settings live in the module environment (Redis hash and
+`state/environment`): `TRAEFIK_HOST`, `TRAEFIK_HTTP2HTTPS`,
+`TRAEFIK_LETS_ENCRYPT`, `OPENSHIP_PUBLIC_URL`, `TRUST_PROXY`, `MAIL_ENABLED`,
+`LOCAL_HOSTING_ENABLED`, `DASHBOARD_TCP_PORT`, `API_TCP_PORT`, `EDGE_TCP_PORT`.
+
+`OPENSHIP_PUBLIC_URL` must be the exact browser origin (default
+`https://<host>`): otherwise OpenShip refuses login with `403 ORIGIN_REJECTED`.
+`TRUST_PROXY=true` (default) makes OpenShip trust the client IP forwarded by
+NS8 Traefik, so rate limits apply per client.
+
+`MAIL_ENABLED` only records that the optional mail engine/webmail integration
+is wanted: this version does not wire the mail overlay.
+
+## Local hosting
+
+With `enable_local_hosting` the module user's Podman socket
+(`$XDG_RUNTIME_DIR/podman/podman.sock`) is mounted in the `api` container at
+`/var/run/docker.sock`, with `--security-opt=label=disable` and no SELinux
+relabel, as in ns8-mailcow's `dockerapi` container. `configure-module`
+enables `podman.socket` when the toggle is on and disables it when off. The
+API container is privileged through that socket: enable it only on a trusted
+node.
+
+## Backup and restore
+
+- `imageroot/etc/state-include.conf`: the env files, the PostgreSQL dump and
+  the `openship-data` volume (`state/environment` is always included by the
+  core).
+- `imageroot/bin/module-dump-state` writes `openship.pg_dump` with
+  `pg_dump --format=c`; `module-cleanup-state` removes it after the backup.
+- `restore-module`: `06copyenv` restores the non-secret environment,
+  `30write_env_files` rebuilds the derived env files, `40restore_database`
+  loads the dump into a fresh PostgreSQL volume with an ephemeral container,
+  `50configure` runs `configure-module` (Let's Encrypt stays off) and
+  `80start_services` starts the units.
+- `clone-module`: the core copies state and volumes; `50configure` runs
+  `configure-module` to rewrite ports, route and env files.

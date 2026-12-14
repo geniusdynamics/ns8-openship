@@ -1,0 +1,12 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Regenerate the derived env files (api.env, dashboard.env) from the restored
+# secrets and environment. Missing secrets are generated again.
+set -e
+exec 1>&2
+exec "${AGENT_INSTALL_DIR}/bin/write-env-files"

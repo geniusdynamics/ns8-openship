@@ -1,0 +1,36 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Start the OpenShip API container in the module pod.
+#
+# With LOCAL_HOSTING_ENABLED=1 the module user's Podman socket is mounted in
+# the container as /var/run/docker.sock, so OpenShip can deploy containers on
+# this node with its own Docker client. The socket is enabled by
+# configure-module; when the toggle is off it is not mounted at all, so the
+# container never sees a stale path.
+
+set -e
+
+extra=()
+if [ "${LOCAL_HOSTING_ENABLED:-0}" = "1" ]; then
+    # No SELinux relabel on the socket (it would break it), and the container
+    # needs the runtime label disabled to connect to it, as in ns8-mailcow's
+    # dockerapi container.
+    extra+=(--security-opt=label=disable)
+    extra+=("--volume" "${XDG_RUNTIME_DIR}/podman/podman.sock:/var/run/docker.sock")
+fi
+
+exec /usr/bin/podman run \
+    --conmon-pidfile "${XDG_RUNTIME_DIR}/api.pid" \
+    --cidfile "${XDG_RUNTIME_DIR}/api.ctr-id" \
+    --cgroups=no-conmon \
+    --pod-id-file "${XDG_RUNTIME_DIR}/openship.pod-id" \
+    --replace -d --name api \
+    --env-file api.env \
+    --volume openship-data:/var/lib/openship:Z \
+    "${extra[@]}" \
+    "${OPENSHIP_API_IMAGE}"

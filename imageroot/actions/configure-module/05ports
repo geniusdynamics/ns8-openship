@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Store the TCP ports reserved by the node for this instance:
+# 0: dashboard (NS8 Traefik route target)
+# 1: API (loopback, debugging and future NS8 routes)
+# 2: reserved for a future routing edge
+#
+
+import os
+import sys
+import json
+
+import agent
+
+json.load(sys.stdin)
+
+ports = [port.strip() for port in os.environ.get("TCP_PORTS", "").split(",") if port.strip()]
+agent.assert_exp(len(ports) >= 2, "The module needs at least two reserved TCP ports (TCP_PORTS)")
+
+agent.set_env("DASHBOARD_TCP_PORT", ports[0])
+agent.set_env("API_TCP_PORT", ports[1])
+if len(ports) > 2:
+    agent.set_env("EDGE_TCP_PORT", ports[2])
+else:
+    agent.unset_env("EDGE_TCP_PORT")

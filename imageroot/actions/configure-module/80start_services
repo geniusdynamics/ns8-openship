@@ -1,17 +1,25 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
+
 set -e
 
 # Redirect any output to the journal (stderr)
 exec 1>&2
 
-# If the control reaches this step, the service can be enabled and started
+# If the control reaches this step, the services can be enabled and started
 
-touch smarthost.env
+# Local hosting mounts the Podman socket of the module user: it must be
+# available before the api container starts.
+if [ "${LOCAL_HOSTING_ENABLED:-0}" = "1" ]; then
+    systemctl --user enable --now podman.socket
+else
+    systemctl --user disable --now podman.socket
+fi
 
-systemctl --user enable kickstart.service
-systemctl --user restart kickstart.service
+# List every unit: restarting the pod alone does not restart its containers
+systemctl --user enable openship.service
+systemctl --user restart openship.service postgres-app.service redis-app.service api.service dashboard.service

@@ -1,11 +1,24 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
+# Runs before the Restic backup, with the module state directory as CWD.
+# A consistent PostgreSQL dump is the authoritative backup of the database:
+# 40restore_database loads it into a fresh volume on restore.
+
 set -e
 
-echo "Dumping kickstart postgres database"
-podman exec postgresql-app pg_dump -U postgres --format=c  kickstart > kickstart.pg_dump
+if ! systemctl --user -q is-active openship.service; then
+    exit 0
+fi
+
+if ! podman container exists postgres-app; then
+    exit 0
+fi
+
+# The dump holds the OpenShip data: only the module user reads it
+umask 077
+podman exec postgres-app sh -c 'exec pg_dump -U "$POSTGRES_USER" --format=c "$POSTGRES_DB"' >openship.pg_dump

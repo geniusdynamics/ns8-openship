@@ -1,25 +1,33 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Get kickstart settings",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/get-configuration",
-    "description": "Get kickstart settings",
+    "title": "Get OpenShip settings",
+    "$id": "http://nethserver.org/json-schema/task/input/openship/get-configuration",
+    "description": "Get OpenShip settings",
     "examples": [
         {
-            "host": "kickstart.domain.org",
+            "host": "openship.domain.org",
             "http2https": true,
-            "lets_encrypt": true
+            "lets_encrypt": true,
+            "openship_public_url": "https://openship.domain.org",
+            "trust_proxy": true,
+            "mail_enabled": false,
+            "enable_local_hosting": false
         }
     ],
     "type": "object",
     "required": [
         "host",
         "http2https",
-        "lets_encrypt"
+        "lets_encrypt",
+        "openship_public_url",
+        "trust_proxy",
+        "mail_enabled",
+        "enable_local_hosting"
     ],
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
+            "description": "Host name for the application, like 'openship.domain.org'",
             "format": "idn-hostname"
         },
         "lets_encrypt": {
@@ -31,6 +39,26 @@
             "type": "boolean",
             "title": "HTTP to HTTPS redirection",
             "description": "Redirect all the HTTP requests to HTTPS"
+        },
+        "openship_public_url": {
+            "type": "string",
+            "title": "Public URL",
+            "description": "Exact browser origin of OpenShip"
+        },
+        "trust_proxy": {
+            "type": "boolean",
+            "title": "Trust the proxy",
+            "description": "Trust the forwarded client IP of NS8 Traefik"
+        },
+        "mail_enabled": {
+            "type": "boolean",
+            "title": "Mail integration",
+            "description": "The optional mail engine/webmail integration is wanted"
+        },
+        "enable_local_hosting": {
+            "type": "boolean",
+            "title": "Allow local hosting",
+            "description": "OpenShip can deploy containers on this node through its Podman socket"
         }
     }
 }

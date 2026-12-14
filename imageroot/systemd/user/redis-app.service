@@ -1,0 +1,35 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman redis-app.service
+BindsTo=openship.service
+After=openship.service
+Before=api.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/redis-app.pid %t/redis-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/redis-app.pid \
+    --cidfile %t/redis-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openship.pod-id --replace -d --name redis-app \
+    --volume redis-data:/data:Z \
+    --env TZ=UTC \
+    ${REDIS_IMAGE} \
+    redis-server --appendonly yes
+ExecStartPost=/usr/bin/bash -c "for i in $$(seq 1 30); do podman exec redis-app redis-cli ping && exit 0; sleep 2; done; exit 1"
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/redis-app.ctr-id -t 30
+ExecReload=/usr/bin/podman kill -s HUP redis-app
+SyslogIdentifier=%u
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/redis-app.ctr-id
+PIDFile=%t/redis-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

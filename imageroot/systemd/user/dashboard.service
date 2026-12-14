@@ -1,0 +1,31 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman dashboard.service
+BindsTo=openship.service
+After=openship.service api.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/dashboard.pid %t/dashboard.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/dashboard.pid \
+    --cidfile %t/dashboard.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openship.pod-id --replace -d --name dashboard \
+    --env-file dashboard.env \
+    ${OPENSHIP_DASHBOARD_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/dashboard.ctr-id -t 30
+ExecReload=/usr/bin/podman kill -s HUP dashboard
+SyslogIdentifier=%u
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/dashboard.ctr-id
+PIDFile=%t/dashboard.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

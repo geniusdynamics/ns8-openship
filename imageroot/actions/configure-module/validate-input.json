@@ -1,13 +1,17 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Configure kickstart",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/configure-module",
-    "description": "Configure kickstart",
+    "title": "Configure OpenShip",
+    "$id": "http://nethserver.org/json-schema/task/input/openship/configure-module",
+    "description": "Configure OpenShip",
     "examples": [
         {
-            "host": "kickstart.domain.org",
+            "host": "openship.domain.org",
             "http2https": true,
-            "lets_encrypt": true
+            "lets_encrypt": true,
+            "openship_public_url": "https://openship.domain.org",
+            "trust_proxy": true,
+            "mail_enabled": false,
+            "enable_local_hosting": false
         }
     ],
     "type": "object",
@@ -17,7 +21,7 @@
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
+            "description": "Host name for the application, like 'openship.domain.org'",
             "format": "hostname",
             "pattern": "\\."
         },
@@ -30,6 +34,29 @@
             "type": "boolean",
             "title": "HTTP to HTTPS redirection",
             "description": "Redirect all the HTTP requests to HTTPS"
+        },
+        "openship_public_url": {
+            "type": "string",
+            "title": "Public URL",
+            "description": "Exact browser origin of OpenShip, like https://openship.domain.org. Without it login is rejected with 403 ORIGIN_REJECTED. Empty means https://<host>."
+        },
+        "trust_proxy": {
+            "type": "boolean",
+            "title": "Trust the proxy",
+            "description": "Trust the forwarded client IP of NS8 Traefik, so rate limits apply per client and not per proxy",
+            "default": true
+        },
+        "mail_enabled": {
+            "type": "boolean",
+            "title": "Mail integration",
+            "description": "Record that the optional mail engine/webmail integration is wanted; v1 only stores this preference",
+            "default": false
+        },
+        "enable_local_hosting": {
+            "type": "boolean",
+            "title": "Allow local hosting",
+            "description": "Mount this instance's Podman socket in OpenShip so it can deploy containers on this node; off by default",
+            "default": false
         }
     }
 }
