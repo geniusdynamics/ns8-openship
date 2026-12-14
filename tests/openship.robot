@@ -66,6 +66,26 @@ Check if additional domains round trip
     &{config} =    Evaluate    json.loads('''${output}''')    modules=json
     Should Be Equal    ${config.additional_domains}    ${{["extra.${HOST}"]}}
 
+Check if mail refuses to start without the host manifest
+    # OpenShip's mail setup prepares the engine and its compose.yaml: without
+    # it configure-module must fail instead of starting half the mail stack.
+    ${rc} =    Execute Command
+    ...    api-cli run module/${module_id}/configure-module --data '{"host":"${HOST}","http2https":true,"lets_encrypt":false,"mail_enabled":true,"mail_manifest_path":"/var/lib/openship/mail/compose.yaml"}'
+    ...    return_rc=True  return_stdout=False
+    Should Not Be Equal As Integers    ${rc}    0
+
+Check if mail can be toggled off again
+    ${rc} =    Execute Command
+    ...    api-cli run module/${module_id}/configure-module --data '{"host":"${HOST}","http2https":true,"lets_encrypt":false,"mail_enabled":false}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/get-configuration --data '{}'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}    0
+    &{config} =    Evaluate    json.loads('''${output}''')    modules=json
+    Should Not Be True    ${config.mail_enabled}
+    Should Be Equal    ${config.mail_manifest_path}    /var/lib/openship/mail/compose.yaml
+
 Check if the secrets are private
     Secrets are private
     ${output} =    Execute Command    runagent -m ${module_id} cat database.env

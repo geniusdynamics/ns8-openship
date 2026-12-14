@@ -23,6 +23,19 @@ maps the names to `127.0.0.1` in the containers' `/etc/hosts` with
 `--add-host`, so `DATABASE_URL`, `REDIS_URL` and `INTERNAL_API_URL` are the
 same strings as upstream.
 
+### Optional mail engine
+
+With `mail_enabled`, `mail.service` starts the `db` and `mail` services of the
+manifest written by OpenShip's mail setup (`mail_manifest_path`, default
+`/var/lib/openship/mail/compose.yaml`) in the same pod. The image, env files,
+environment and volumes come from the manifest: the module pins no mail engine
+version. The manifest database normally listens on 5432, which the OpenShip
+PostgreSQL already owns in the pod, so it is moved to another loopback port
+(5433 by default) and the engine gets `OPENSHIP_MAIL_DB_PORT`, which its
+entrypoint reconciles into the Postfix/Dovecot/Amavis/iRedAPD configuration.
+Per-container `hostname`/`network_mode` are ignored: the pod owns those
+namespaces. Disabling mail stops the unit and removes the containers.
+
 ## Ports and routing
 
 The module reserves **three TCP ports** (`org.nethserver.tcp-ports-demand=3`,
@@ -81,22 +94,26 @@ as a file too and injected with `--env-file`.
 |--------|------------|-----------|
 | `postgres-data` | `postgres-app:/var/lib/postgresql/data` | no: `state/openship.pg_dump` is the consistent copy |
 | `redis-data` | `redis-app:/data` | no: queue and cache are disposable |
-| `openship-data` | `api:/var/lib/openship` | yes: routing/static state for the future edge |
+| `openship-data` | `api:/var/lib/openship`, mail engine mounts | yes: routing/static state for the future edge and the optional mail data |
 
 ## Configuration environment
 
 Non-secret settings live in the module environment (Redis hash and
 `state/environment`): `TRAEFIK_HOST`, `TRAEFIK_HTTP2HTTPS`,
 `TRAEFIK_LETS_ENCRYPT`, `OPENSHIP_PUBLIC_URL`, `TRUST_PROXY`, `MAIL_ENABLED`,
-`LOCAL_HOSTING_ENABLED`, `DASHBOARD_TCP_PORT`, `API_TCP_PORT`, `EDGE_TCP_PORT`.
+`MAIL_MANIFEST_PATH`, `LOCAL_HOSTING_ENABLED`, `DASHBOARD_TCP_PORT`,
+`API_TCP_PORT`, `EDGE_TCP_PORT`.
 
 `OPENSHIP_PUBLIC_URL` must be the exact browser origin (default
 `https://<host>`): otherwise OpenShip refuses login with `403 ORIGIN_REJECTED`.
 `TRUST_PROXY=true` (default) makes OpenShip trust the client IP forwarded by
 NS8 Traefik, so rate limits apply per client.
 
-`MAIL_ENABLED` only records that the optional mail engine/webmail integration
-is wanted: this version does not wire the mail overlay.
+`MAIL_ENABLED=1` runs the optional mail engine prepared by OpenShip's mail
+setup; `MAIL_MANIFEST_PATH` is the Compose manifest it wrote
+(`/var/lib/openship/mail/compose.yaml` by default, i.e. inside the
+`openship-data` volume). `configure-module` refuses to enable mail when the
+manifest is missing.
 
 ## Local hosting
 
@@ -112,7 +129,10 @@ node.
 
 - `imageroot/etc/state-include.conf`: the env files, the PostgreSQL dump and
   the `openship-data` volume (`state/environment` is always included by the
-  core).
+  core). With mail enabled, `configure-module` adds the manifest paths that
+  live under the volume to a managed block at the end of the file; paths
+  outside it (mail certificates in `/etc/letsencrypt`) are the
+  administrator's backup responsibility.
 - `imageroot/bin/module-dump-state` writes `openship.pg_dump` with
   `pg_dump --format=c`; `module-cleanup-state` removes it after the backup.
 - `restore-module`: `06copyenv` restores the non-secret environment,

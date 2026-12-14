@@ -48,4 +48,8 @@ agent.set_env("TRAEFIK_LETS_ENCRYPT", "True" if lets_encrypt else "False")
 agent.set_env("OPENSHIP_PUBLIC_URL", public_url)
 agent.set_env("TRUST_PROXY", "true" if data.get("trust_proxy", True) else "false")
 agent.set_env("MAIL_ENABLED", "1" if data.get("mail_enabled", False) else "0")
+agent.set_env(
+    "MAIL_MANIFEST_PATH",
+    (data.get("mail_manifest_path") or "").strip() or "/var/lib/openship/mail/compose.yaml",
+)
 agent.set_env("LOCAL_HOSTING_ENABLED", "1" if data.get("enable_local_hosting", False) else "0")

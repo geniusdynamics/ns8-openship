@@ -150,6 +150,21 @@
                   <div class="mg-bottom">
                     {{ $t("settings.mail_enabled_hint") }}
                   </div>
+                  <cv-text-input
+                    :label="$t('settings.mail_manifest_path')"
+                    placeholder="/var/lib/openship/mail/compose.yaml"
+                    v-model.trim="mailManifestPath"
+                    class="mg-bottom"
+                    :invalid-message="$t(error.mail_manifest_path)"
+                    :disabled="
+                      loading.getConfiguration || loading.configureModule
+                    "
+                    ref="mail_manifest_path"
+                  >
+                  </cv-text-input>
+                  <div class="mg-bottom">
+                    {{ $t("settings.mail_manifest_path_hint") }}
+                  </div>
                   <cv-toggle
                     value="localHosting"
                     :label="$t('settings.local_hosting')"
@@ -268,6 +283,7 @@ export default {
       isHttpToHttpsEnabled: true,
       isTrustProxyEnabled: true,
       isMailEnabled: false,
+      mailManifestPath: "/var/lib/openship/mail/compose.yaml",
       isLocalHostingEnabled: false,
       loading: {
         getConfiguration: false,
@@ -280,6 +296,7 @@ export default {
         host: "",
         openship_public_url: "",
         additional_domains: "",
+        mail_manifest_path: "",
         lets_encrypt: "",
         http2https: "",
         getStatus: false,
@@ -408,6 +425,8 @@ export default {
       this.isHttpToHttpsEnabled = config.http2https;
       this.isTrustProxyEnabled = config.trust_proxy;
       this.isMailEnabled = config.mail_enabled;
+      this.mailManifestPath =
+        config.mail_manifest_path || "/var/lib/openship/mail/compose.yaml";
       this.isLocalHostingEnabled = config.enable_local_hosting;
 
       this.loading.getConfiguration = false;
@@ -489,6 +508,7 @@ export default {
               .filter((domain) => domain),
             trust_proxy: this.isTrustProxyEnabled,
             mail_enabled: this.isMailEnabled,
+            mail_manifest_path: this.mailManifestPath,
             enable_local_hosting: this.isLocalHostingEnabled,
           },
           extra: {

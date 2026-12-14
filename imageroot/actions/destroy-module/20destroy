@@ -10,12 +10,17 @@
 import json
 import os
 import re
+import subprocess
 import sys
 
 import agent
 import agent.tasks
 
 json.load(sys.stdin)
+
+# Stop the optional mail engine and remove its containers before the pod and
+# the module home go away.
+subprocess.run(["systemctl", "--user", "disable", "--now", "mail.service"], check=False)
 
 # An instance that was never configured has no route
 if not os.environ.get("TRAEFIK_HOST"):

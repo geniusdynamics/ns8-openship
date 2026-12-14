@@ -11,6 +11,7 @@
             "openship_public_url": "https://openship.domain.org",
             "trust_proxy": true,
             "mail_enabled": false,
+            "mail_manifest_path": "/var/lib/openship/mail/compose.yaml",
             "enable_local_hosting": false
         }
     ],
@@ -22,6 +23,7 @@
         "openship_public_url",
         "trust_proxy",
         "mail_enabled",
+        "mail_manifest_path",
         "enable_local_hosting",
         "additional_domains"
     ],
@@ -55,6 +57,11 @@
             "type": "boolean",
             "title": "Mail integration",
             "description": "The optional mail engine/webmail integration is wanted"
+        },
+        "mail_manifest_path": {
+            "type": "string",
+            "title": "Mail manifest path",
+            "description": "Path of the compose.yaml written by OpenShip's mail setup"
         },
         "enable_local_hosting": {
             "type": "boolean",

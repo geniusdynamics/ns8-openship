@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Start the db and mail services of the OpenShip mail manifest in the pod.
+# mail.service runs this only when mail_enabled is on: configure-module has
+# already validated the manifest, so a failure here is a runtime problem
+# (image pull, port, volume) and the unit is marked failed.
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.environ["AGENT_INSTALL_DIR"], "bin"))
+
+import mail_manifest
+
+try:
+    mail_manifest.start()
+except mail_manifest.ManifestError as exc:
+    mail_manifest.log(exc.message)
+    sys.exit(1)
+except Exception as exc:
+    mail_manifest.log(f"Cannot start the mail services: {exc}")
+    sys.exit(1)

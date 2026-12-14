@@ -20,6 +20,18 @@ else
     systemctl --user disable --now podman.socket
 fi
 
+# The optional mail engine runs beside the pod. Stop it before the pod is
+# restarted (it is bound to it), start it again afterwards.
+if [ "${MAIL_ENABLED:-0}" = "1" ]; then
+    systemctl --user enable mail.service
+else
+    systemctl --user disable --now mail.service || true
+fi
+
 # List every unit: restarting the pod alone does not restart its containers
 systemctl --user enable openship.service
 systemctl --user restart openship.service postgres-app.service redis-app.service api.service dashboard.service
+
+if [ "${MAIL_ENABLED:-0}" = "1" ]; then
+    systemctl --user restart mail.service
+fi

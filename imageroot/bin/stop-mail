@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Stop and remove the mail containers started from the manifest. Never fails:
+# it also runs when the containers are already gone (pod stopped first).
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.environ["AGENT_INSTALL_DIR"], "bin"))
+
+import mail_manifest
+
+try:
+    mail_manifest.stop()
+except Exception as exc:
+    mail_manifest.log(f"Cannot stop the mail services: {exc}")

@@ -12,6 +12,10 @@
 # this node with its own Docker client. The socket is enabled by
 # configure-module; when the toggle is off it is not mounted at all, so the
 # container never sees a stale path.
+#
+# openship-data is mounted :z (shared): the optional mail engine containers
+# mount its mail subdirectories too, and a private :Z label would be at odds
+# with their shared one.
 
 set -e
 
@@ -31,6 +35,6 @@ exec /usr/bin/podman run \
     --pod-id-file "${XDG_RUNTIME_DIR}/openship.pod-id" \
     --replace -d --name api \
     --env-file api.env \
-    --volume openship-data:/var/lib/openship:Z \
+    --volume openship-data:/var/lib/openship:z \
     "${extra[@]}" \
     "${OPENSHIP_API_IMAGE}"

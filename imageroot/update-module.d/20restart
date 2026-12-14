@@ -14,3 +14,9 @@ set -e
 exec 1>&2
 
 systemctl --user try-restart openship.service postgres-app.service redis-app.service api.service dashboard.service
+
+# The optional mail engine is bound to the pod: restart it explicitly when it
+# is enabled (try-restart would skip it if the pod restart stopped it first).
+if [ "${MAIL_ENABLED:-0}" = "1" ]; then
+    systemctl --user restart mail.service
+fi
