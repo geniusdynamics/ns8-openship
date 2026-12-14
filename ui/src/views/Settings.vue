@@ -42,6 +42,15 @@
               :disabled="loading.getConfiguration || loading.configureModule"
             >
             </cv-text-input>
+            <cv-text-input
+              :label="$t('settings.additional_domains')"
+              placeholder="app.example.org, other.example.org"
+              v-model.trim="additionalDomains"
+              class="mg-bottom"
+              :invalid-message="$t(error.additional_domains)"
+              :disabled="loading.getConfiguration || loading.configureModule"
+            >
+            </cv-text-input>
             <NsToggle
               value="letsEncrypt"
               :label="core.$t('apps_lets_encrypt.request_https_certificate')"
@@ -253,6 +262,7 @@ export default {
       urlCheckInterval: null,
       host: "",
       openshipPublicUrl: "",
+      additionalDomains: "",
       isLetsEncryptEnabled: false,
       isLetsEncryptCurrentlyEnabled: false,
       isHttpToHttpsEnabled: true,
@@ -269,6 +279,7 @@ export default {
         configureModule: "",
         host: "",
         openship_public_url: "",
+        additional_domains: "",
         lets_encrypt: "",
         http2https: "",
         getStatus: false,
@@ -391,6 +402,7 @@ export default {
       const config = taskResult.output;
       this.host = config.host;
       this.openshipPublicUrl = config.openship_public_url;
+      this.additionalDomains = (config.additional_domains || []).join(", ");
       this.isLetsEncryptEnabled = config.lets_encrypt;
       this.isLetsEncryptCurrentlyEnabled = config.lets_encrypt;
       this.isHttpToHttpsEnabled = config.http2https;
@@ -471,6 +483,10 @@ export default {
             lets_encrypt: this.isLetsEncryptEnabled,
             http2https: this.isHttpToHttpsEnabled,
             openship_public_url: this.openshipPublicUrl,
+            additional_domains: this.additionalDomains
+              .split(",")
+              .map((domain) => domain.trim())
+              .filter((domain) => domain),
             trust_proxy: this.isTrustProxyEnabled,
             mail_enabled: this.isMailEnabled,
             enable_local_hosting: this.isLocalHostingEnabled,

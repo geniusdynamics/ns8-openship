@@ -6,36 +6,105 @@
 #
 
 #
-# Point the NS8 Traefik route of the dashboard host to the dashboard port of
-# the pod. The API is reached by the dashboard inside the pod, so v1 has no
-# second public route.
+# Point the NS8 Traefik routes to the dashboard port of the pod: the main host
+# and one route per additional domain. NS8 Traefik terminates TLS for every
+# host, the same model as ns8-wikijs and ns8-typo3, so OpenShip never needs a
+# certificate or an edge of its own.
 #
 
 import json
 import os
+import re
 import sys
 
 import agent
+import agent.tasks
+
+DOMAIN_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+
+
+def route_name(domain):
+    return os.environ["MODULE_ID"] + "-domain-" + re.sub(r"[^a-z0-9]+", "-", domain)
+
 
 data = json.load(sys.stdin)
 
 host = data["host"]
 http2https = data.get("http2https", True)
+lets_encrypt = data.get("lets_encrypt", False)
+
+# Additional domains: lower-case LDH names, deduplicated, without the main
+# host (it already has its own route). Validated before any route changes.
+domains = []
+for entry in data.get("additional_domains") or []:
+    entry = entry.strip().lower()
+    if not entry:
+        continue
+    if (
+        not DOMAIN_RE.match(entry)
+        or len(entry) > 253
+        or any(len(label) > 63 for label in entry.split("."))
+    ):
+        agent.set_status("validation-failed")
+        json.dump(
+            [{"field": "additional_domains", "parameter": "additional_domains",
+              "value": entry, "error": "invalid_domain"}],
+            fp=sys.stdout,
+        )
+        sys.exit(2)
+    if entry == host:
+        print(f"Ignoring {entry}: it is the main host", file=sys.stderr)
+        continue
+    if entry not in domains:
+        domains.append(entry)
+
+# The routes of the previous configuration: os.environ is loaded when this
+# step starts, before the new list is stored below.
+previous = [domain for domain in os.environ.get("TRAEFIK_ADDITIONAL_DOMAINS", "").split(",") if domain]
 
 # A previous step of this action stored the port in state/environment:
 # agent.set_env() does not change os.environ of this process.
 env = agent.read_envfile(os.path.join(os.environ["AGENT_STATE_DIR"], "environment"))
-dashboard_port = env.get("DASHBOARD_TCP_PORT") or os.environ["TCP_PORTS"].split(",")[0]
+dashboard_port = (env.get("DASHBOARD_TCP_PORT") or os.environ["TCP_PORTS"].split(",")[0]).strip()
+
+traefik_id = agent.resolve_agent_id("traefik@node")
+agent.assert_exp(traefik_id is not None, "Cannot find the Traefik instance of this node")
+
+# Remove the routes of the domains that are no longer configured
+for domain in previous:
+    if domain not in domains:
+        response = agent.tasks.run(
+            agent_id=traefik_id,
+            action="delete-route",
+            data={"instance": route_name(domain)},
+        )
+        agent.assert_exp(response["exit_code"] == 0, f"Cannot delete the route of {domain}")
+
+# Add or refresh the route of every configured domain
+for domain in domains:
+    response = agent.tasks.run(
+        agent_id=traefik_id,
+        action="set-route",
+        data={
+            "instance": route_name(domain),
+            "url": "http://127.0.0.1:" + dashboard_port,
+            "host": domain,
+            "http2https": http2https,
+            "lets_encrypt": lets_encrypt,
+        },
+    )
+    agent.assert_exp(response["exit_code"] == 0, f"Cannot set the route of {domain}")
+
+agent.set_env("TRAEFIK_ADDITIONAL_DOMAINS", ",".join(domains))
 
 route = {
     "instance": os.environ["MODULE_ID"],
-    "url": "http://127.0.0.1:" + dashboard_port.strip(),
+    "url": "http://127.0.0.1:" + dashboard_port,
     "host": host,
     "http2https": http2https,
+    "lets_encrypt": lets_encrypt,
     "lets_encrypt_check": True,
     "lets_encrypt_cleanup": True,
 }
-if "lets_encrypt" in data:
-    route["lets_encrypt"] = data["lets_encrypt"]
 
 agent.set_route(route)

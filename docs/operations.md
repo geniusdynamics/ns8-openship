@@ -34,6 +34,7 @@ Only `host` is required; the other fields have defaults
 | `trust_proxy` | Trust the client IP forwarded by Traefik (per-client rate limits) |
 | `mail_enabled` | Record the mail engine/webmail preference; v1 does not wire it |
 | `enable_local_hosting` | Mount the module's Podman socket in the API so OpenShip can deploy containers on this node |
+| `additional_domains` | Other host names routed by Traefik to the dashboard (one certificate each); empty by default |
 
 The dashboard is published through Traefik at `https://<host>`; the API is
 reachable on the node only, at `127.0.0.1:<API_TCP_PORT>`.

@@ -54,6 +54,18 @@ Check if the configuration reads back
     Should Not Be True    ${config.mail_enabled}
     Should Not Be True    ${config.enable_local_hosting}
 
+Check if additional domains round trip
+    # Lower-case and deduplicate: one route per distinct domain
+    ${rc} =    Execute Command
+    ...    api-cli run module/${module_id}/configure-module --data '{"host":"${HOST}","http2https":true,"lets_encrypt":false,"additional_domains":["Extra.${HOST}","extra.${HOST}"]}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/get-configuration --data '{}'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    &{config} =    Evaluate    json.loads('''${output}''')    modules=json
+    Should Be Equal    ${config.additional_domains}    ${{["extra.${HOST}"]}}
+
 Check if the secrets are private
     Secrets are private
     ${output} =    Execute Command    runagent -m ${module_id} cat database.env

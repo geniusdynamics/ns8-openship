@@ -41,5 +41,6 @@ configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="conf
     "trust_proxy": setting("TRUST_PROXY", "true").lower() == "true",
     "mail_enabled": setting("MAIL_ENABLED", "0") == "1",
     "enable_local_hosting": setting("LOCAL_HOSTING_ENABLED", "0") == "1",
+    "additional_domains": [d for d in setting("TRAEFIK_ADDITIONAL_DOMAINS").split(",") if d],
 })
 agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")
