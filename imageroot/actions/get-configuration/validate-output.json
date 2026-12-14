@@ -12,7 +12,10 @@
             "trust_proxy": true,
             "mail_enabled": false,
             "mail_manifest_path": "/var/lib/openship/mail/compose.yaml",
-            "enable_local_hosting": false
+            "enable_local_hosting": false,
+            "require_redis": true,
+            "docker_build_driver": "docker",
+            "allow_host_bind_mounts": false
         }
     ],
     "type": "object",
@@ -25,6 +28,9 @@
         "mail_enabled",
         "mail_manifest_path",
         "enable_local_hosting",
+        "require_redis",
+        "docker_build_driver",
+        "allow_host_bind_mounts",
         "additional_domains"
     ],
     "properties": {
@@ -67,6 +73,22 @@
             "type": "boolean",
             "title": "Allow local hosting",
             "description": "OpenShip can deploy containers on this node through its Podman socket"
+        },
+        "require_redis": {
+            "type": "boolean",
+            "title": "Require Redis",
+            "description": "The Redis-backed job runner, cache and rate limiter are forced"
+        },
+        "docker_build_driver": {
+            "type": "string",
+            "enum": ["docker", "cloud"],
+            "title": "Docker build driver",
+            "description": "docker builds in the connected Docker engine; cloud uses protected build workers"
+        },
+        "allow_host_bind_mounts": {
+            "type": "boolean",
+            "title": "Allow host bind mounts",
+            "description": "Deployment authors are trusted with host access: host paths may be bind-mounted"
         },
         "additional_domains": {
             "type": "array",

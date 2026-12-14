@@ -27,6 +27,15 @@ config["mail_manifest_path"] = os.getenv(
     "MAIL_MANIFEST_PATH", "/var/lib/openship/mail/compose.yaml"
 )
 config["enable_local_hosting"] = os.getenv("LOCAL_HOSTING_ENABLED", "0") == "1"
+config["require_redis"] = (
+    os.getenv("OPENSHIP_REQUIRE_REDIS", "true").lower() == "true"
+)
+config["docker_build_driver"] = os.getenv("OPENSHIP_DOCKER_BUILD_DRIVER", "docker")
+if config["docker_build_driver"] not in ("docker", "cloud"):
+    config["docker_build_driver"] = "docker"
+config["allow_host_bind_mounts"] = (
+    os.getenv("OPENSHIP_ALLOW_HOST_BIND_MOUNTS", "false").lower() == "true"
+)
 config["additional_domains"] = [
     domain for domain in os.getenv("TRAEFIK_ADDITIONAL_DOMAINS", "").split(",") if domain
 ]

@@ -58,6 +58,9 @@ configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="conf
     "mail_enabled": mail_enabled,
     "mail_manifest_path": mail_manifest_path,
     "enable_local_hosting": setting("LOCAL_HOSTING_ENABLED", "0") == "1",
+    "require_redis": setting("OPENSHIP_REQUIRE_REDIS", "true").lower() == "true",
+    "docker_build_driver": setting("OPENSHIP_DOCKER_BUILD_DRIVER", "docker"),
+    "allow_host_bind_mounts": setting("OPENSHIP_ALLOW_HOST_BIND_MOUNTS", "false").lower() == "true",
     "additional_domains": [d for d in setting("TRAEFIK_ADDITIONAL_DOMAINS").split(",") if d],
 })
 agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")

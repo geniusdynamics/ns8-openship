@@ -101,13 +101,22 @@ as a file too and injected with `--env-file`.
 Non-secret settings live in the module environment (Redis hash and
 `state/environment`): `TRAEFIK_HOST`, `TRAEFIK_HTTP2HTTPS`,
 `TRAEFIK_LETS_ENCRYPT`, `OPENSHIP_PUBLIC_URL`, `TRUST_PROXY`, `MAIL_ENABLED`,
-`MAIL_MANIFEST_PATH`, `LOCAL_HOSTING_ENABLED`, `DASHBOARD_TCP_PORT`,
-`API_TCP_PORT`, `EDGE_TCP_PORT`.
+`MAIL_MANIFEST_PATH`, `LOCAL_HOSTING_ENABLED`, `OPENSHIP_REQUIRE_REDIS`,
+`OPENSHIP_DOCKER_BUILD_DRIVER`, `OPENSHIP_ALLOW_HOST_BIND_MOUNTS`,
+`DASHBOARD_TCP_PORT`, `API_TCP_PORT`, `EDGE_TCP_PORT`.
 
 `OPENSHIP_PUBLIC_URL` must be the exact browser origin (default
 `https://<host>`): otherwise OpenShip refuses login with `403 ORIGIN_REJECTED`.
 `TRUST_PROXY=true` (default) makes OpenShip trust the client IP forwarded by
 NS8 Traefik, so rate limits apply per client.
+
+`OPENSHIP_REQUIRE_REDIS` (default `true`) forces the Redis-backed job runner,
+cache and rate limiter; `false` re-enables the in-memory fallback.
+`OPENSHIP_DOCKER_BUILD_DRIVER` is `docker` (default: build in the connected
+engine, native layers) or `cloud` (protected build workers).
+`OPENSHIP_ALLOW_HOST_BIND_MOUNTS=true` lets deployments bind host paths: it
+trusts every deployment author with host access and is written to `api.env`
+only when enabled.
 
 `MAIL_ENABLED=1` runs the optional mail engine prepared by OpenShip's mail
 setup; `MAIL_MANIFEST_PATH` is the Compose manifest it wrote
