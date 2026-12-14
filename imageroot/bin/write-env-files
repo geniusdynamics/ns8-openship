@@ -89,6 +89,9 @@ if generated:
 #
 host = env.get("TRAEFIK_HOST", "")
 public_url = env.get("OPENSHIP_PUBLIC_URL") or (f"https://{host}" if host else "")
+build_driver = env.get("OPENSHIP_DOCKER_BUILD_DRIVER", "docker")
+if build_driver not in ("docker", "cloud"):
+    build_driver = "docker"
 api = {
     "NODE_ENV": "production",
     "PORT": "4000",
@@ -102,8 +105,15 @@ api = {
         f"@postgres:5432/{database['POSTGRES_DB']}"
     ),
     "REDIS_URL": "redis://redis:6379",
-    # Never fall back to the in-memory queue/cache silently: Redis is here.
-    "OPENSHIP_REQUIRE_REDIS": "true",
+    # Force the Redis-backed queue/cache/rate limiter. The module defaults to
+    # true because Redis runs in the same pod: never fall back to the
+    # in-memory implementations silently.
+    "OPENSHIP_REQUIRE_REDIS": (
+        "true" if env.get("OPENSHIP_REQUIRE_REDIS", "true").lower() == "true" else "false"
+    ),
+    # docker: build in the connected Docker engine, keeping native layers;
+    # cloud: use the protected build workers.
+    "OPENSHIP_DOCKER_BUILD_DRIVER": build_driver,
     "BETTER_AUTH_SECRET": openship_secrets["BETTER_AUTH_SECRET"],
     "INTERNAL_TOKEN": openship_secrets["INTERNAL_TOKEN"],
     # Exact browser origin: without it login is refused with 403
@@ -112,6 +122,11 @@ api = {
     # NS8 Traefik is the only proxy in front of the dashboard.
     "TRUST_PROXY": "true" if env.get("TRUST_PROXY", "true").lower() == "true" else "false",
 }
+# Host bind mounts are an explicit opt-in: enabling them trusts every
+# deployment author on this instance with host access. Upstream checks for
+# the literal "true", so the key is written only when the setting is on.
+if env.get("OPENSHIP_ALLOW_HOST_BIND_MOUNTS", "false").lower() == "true":
+    api["OPENSHIP_ALLOW_HOST_BIND_MOUNTS"] = "true"
 write_env("api.env", api)
 
 #

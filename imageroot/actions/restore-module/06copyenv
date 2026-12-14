@@ -30,6 +30,9 @@ for evar in [
     "MAIL_MANIFEST_PATH",
     "LOCAL_HOSTING_ENABLED",
     "TRAEFIK_ADDITIONAL_DOMAINS",
+    "OPENSHIP_REQUIRE_REDIS",
+    "OPENSHIP_DOCKER_BUILD_DRIVER",
+    "OPENSHIP_ALLOW_HOST_BIND_MOUNTS",
 ]:
     if evar in original_environment:
         agent.set_env(evar, original_environment[evar])

@@ -34,6 +34,9 @@ From the module UI, or:
 | `mail_enabled` | `false` | Run the mail engine prepared by OpenShip's mail setup (requires its manifest) |
 | `mail_manifest_path` | `/var/lib/openship/mail/compose.yaml` | Compose manifest written by OpenShip's mail setup |
 | `enable_local_hosting` | `false` | Mount the module's Podman socket so OpenShip can deploy containers on this node |
+| `require_redis` | `true` | Force the Redis-backed job runner, cache and rate limiter |
+| `docker_build_driver` | `docker` | `docker` builds in the connected engine, `cloud` uses protected workers |
+| `allow_host_bind_mounts` | `false` | Allow host bind mounts: trusts every deployment author with host access |
 | `additional_domains` | `[]` | Other host names routed by NS8 Traefik to the dashboard |
 
 ## Get configuration

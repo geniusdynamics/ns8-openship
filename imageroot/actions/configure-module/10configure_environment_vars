@@ -11,12 +11,38 @@
 #
 
 import json
+import os
 import sys
 from urllib.parse import urlsplit
 
 import agent
 
 data = json.load(sys.stdin)
+
+
+def configured(name, default):
+    """The value already stored in the module environment, else the default."""
+    value = os.environ.get(name)
+    return default if value is None or value == "" else value
+
+
+def bool_setting(field, env_name, default):
+    """The request value, else the configured one, else the default.
+
+    A request that does not carry the field (an older UI, clone, restore)
+    keeps the value already configured: an explicit choice is never reset.
+    """
+    if data.get(field) is not None:
+        return bool(data[field])
+    return configured(env_name, "true" if default else "false").lower() == "true"
+
+
+def enum_setting(field, env_name, default, choices):
+    if data.get(field) is not None:
+        value = str(data[field])
+    else:
+        value = configured(env_name, default)
+    return value if value in choices else default
 
 host = data["host"]
 # Defaults for a request that does not carry the optional fields.
@@ -53,3 +79,22 @@ agent.set_env(
     (data.get("mail_manifest_path") or "").strip() or "/var/lib/openship/mail/compose.yaml",
 )
 agent.set_env("LOCAL_HOSTING_ENABLED", "1" if data.get("enable_local_hosting", False) else "0")
+
+#
+# Instance settings of the OpenShip API, documented in the upstream
+# .env.example. They are optional in the request, so an older UI, clone or
+# restore keeps the configured value (see bool_setting). 30write_env_files
+# copies them into api.env.
+#
+require_redis = bool_setting("require_redis", "OPENSHIP_REQUIRE_REDIS", True)
+docker_build_driver = enum_setting(
+    "docker_build_driver", "OPENSHIP_DOCKER_BUILD_DRIVER", "docker", ("docker", "cloud")
+)
+allow_host_bind_mounts = bool_setting(
+    "allow_host_bind_mounts", "OPENSHIP_ALLOW_HOST_BIND_MOUNTS", False
+)
+agent.set_env("OPENSHIP_REQUIRE_REDIS", "true" if require_redis else "false")
+agent.set_env("OPENSHIP_DOCKER_BUILD_DRIVER", docker_build_driver)
+agent.set_env(
+    "OPENSHIP_ALLOW_HOST_BIND_MOUNTS", "true" if allow_host_bind_mounts else "false"
+)

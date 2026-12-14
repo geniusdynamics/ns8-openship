@@ -184,6 +184,65 @@
                   <div class="mg-bottom">
                     {{ $t("settings.local_hosting_hint") }}
                   </div>
+                  <NsToggle
+                    value="requireRedis"
+                    :label="$t('settings.require_redis')"
+                    v-model="isRequireRedisEnabled"
+                    :disabled="
+                      loading.getConfiguration || loading.configureModule
+                    "
+                    class="mg-bottom"
+                  >
+                    <template slot="text-left">{{
+                      $t("settings.disabled")
+                    }}</template>
+                    <template slot="text-right">{{
+                      $t("settings.enabled")
+                    }}</template>
+                  </NsToggle>
+                  <div class="mg-bottom">
+                    {{ $t("settings.require_redis_hint") }}
+                  </div>
+                  <NsComboBox
+                    :title="$t('settings.docker_build_driver')"
+                    :options="dockerBuildDriverOptions"
+                    :value="dockerBuildDriver"
+                    @change="dockerBuildDriver = $event"
+                    :disabled="
+                      loading.getConfiguration || loading.configureModule
+                    "
+                    class="mg-bottom"
+                  />
+                  <div class="mg-bottom">
+                    {{ $t("settings.docker_build_driver_hint") }}
+                  </div>
+                  <NsToggle
+                    value="hostBindMounts"
+                    :label="$t('settings.allow_host_bind_mounts')"
+                    v-model="isHostBindMountsEnabled"
+                    :disabled="
+                      loading.getConfiguration || loading.configureModule
+                    "
+                    class="mg-bottom"
+                  >
+                    <template slot="text-left">{{
+                      $t("settings.disabled")
+                    }}</template>
+                    <template slot="text-right">{{
+                      $t("settings.enabled")
+                    }}</template>
+                  </NsToggle>
+                  <div class="mg-bottom">
+                    {{ $t("settings.allow_host_bind_mounts_hint") }}
+                  </div>
+                  <NsInlineNotification
+                    v-if="isHostBindMountsEnabled"
+                    kind="warning"
+                    :title="$t('settings.allow_host_bind_mounts_warning')"
+                    :description="$t('settings.allow_host_bind_mounts_hint')"
+                    :showCloseButton="false"
+                    class="mg-bottom"
+                  />
                 </template>
               </cv-accordion-item>
             </cv-accordion>
@@ -285,6 +344,9 @@ export default {
       isMailEnabled: false,
       mailManifestPath: "/var/lib/openship/mail/compose.yaml",
       isLocalHostingEnabled: false,
+      isRequireRedisEnabled: true,
+      dockerBuildDriver: "docker",
+      isHostBindMountsEnabled: false,
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -305,6 +367,20 @@ export default {
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
+    dockerBuildDriverOptions() {
+      return [
+        {
+          name: "docker",
+          label: this.$t("settings.docker_build_driver_docker"),
+          value: "docker",
+        },
+        {
+          name: "cloud",
+          label: this.$t("settings.docker_build_driver_cloud"),
+          value: "cloud",
+        },
+      ];
+    },
     stillLoading() {
       return (
         this.loading.getConfiguration ||
@@ -428,6 +504,9 @@ export default {
       this.mailManifestPath =
         config.mail_manifest_path || "/var/lib/openship/mail/compose.yaml";
       this.isLocalHostingEnabled = config.enable_local_hosting;
+      this.isRequireRedisEnabled = config.require_redis;
+      this.dockerBuildDriver = config.docker_build_driver || "docker";
+      this.isHostBindMountsEnabled = config.allow_host_bind_mounts;
 
       this.loading.getConfiguration = false;
       this.focusElement("host");
@@ -510,6 +589,9 @@ export default {
             mail_enabled: this.isMailEnabled,
             mail_manifest_path: this.mailManifestPath,
             enable_local_hosting: this.isLocalHostingEnabled,
+            require_redis: this.isRequireRedisEnabled,
+            docker_build_driver: this.dockerBuildDriver,
+            allow_host_bind_mounts: this.isHostBindMountsEnabled,
           },
           extra: {
             title: this.$t("settings.instance_configuration", {

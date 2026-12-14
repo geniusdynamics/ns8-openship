@@ -19,14 +19,20 @@ From the module UI (Settings) or with:
       "trust_proxy": true,
       "mail_enabled": false,
       "mail_manifest_path": "/var/lib/openship/mail/compose.yaml",
-      "enable_local_hosting": false
+      "enable_local_hosting": false,
+      "require_redis": true,
+      "docker_build_driver": "docker",
+      "allow_host_bind_mounts": false
     }'
 
 Only `host` is required; the other fields have defaults
 (`http2https=true`, `lets_encrypt=false`, `openship_public_url=https://<host>`,
 `trust_proxy=true`, `mail_enabled=false`,
 `mail_manifest_path=/var/lib/openship/mail/compose.yaml`,
-`enable_local_hosting=false`).
+`enable_local_hosting=false`, `require_redis=true`,
+`docker_build_driver=docker`, `allow_host_bind_mounts=false`). A field that is
+not sent keeps its configured value, so an older UI or a clone/restore never
+resets an explicit choice.
 
 | Setting | Meaning |
 |---------|---------|
@@ -39,6 +45,18 @@ Only `host` is required; the other fields have defaults
 | `mail_manifest_path` | Manifest written by OpenShip's mail setup (`/var/lib/openship/mail/compose.yaml`) |
 | `enable_local_hosting` | Mount the module's Podman socket in the API so OpenShip can deploy containers on this node |
 | `additional_domains` | Other host names routed by Traefik to the dashboard (one certificate each); empty by default |
+
+### API instance settings
+
+These advanced settings are written to `api.env` and read by the OpenShip API
+container. Their names are the upstream ones from the OpenShip 2.1.0
+`.env.example`.
+
+| Setting | Env var | Default | Effect | Risk |
+|---------|---------|---------|--------|------|
+| `require_redis` | `OPENSHIP_REQUIRE_REDIS` | `true` | Forces the Redis-backed job runner, cache and rate limiter; `false` lets OpenShip probe Redis and fall back to in-memory stores | none: Redis runs in the same pod |
+| `docker_build_driver` | `OPENSHIP_DOCKER_BUILD_DRIVER` | `docker` | `docker` builds in the connected Docker engine and keeps native layers; `cloud` uses the protected build workers | none |
+| `allow_host_bind_mounts` | `OPENSHIP_ALLOW_HOST_BIND_MOUNTS` | `false` | Lets deployments use host/relative bind mounts; the key is written only when enabled | **Trusts every deployment author with host access**: a deployed app can bind any host path the API container can read. Enable only when every author and linked repository is trusted. |
 
 The dashboard is published through Traefik at `https://<host>`; the API is
 reachable on the node only, at `127.0.0.1:<API_TCP_PORT>`.
