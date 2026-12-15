@@ -4,7 +4,7 @@
 a self-hosted platform to build, deploy and run applications and databases on
 your own servers, packaged as a rootless NS8 module.
 
-This module runs the self-hosted control plane of OpenShip 2.1.0: the
+This module runs the self-hosted control plane of OpenShip 2.1.1: the
 dashboard (served by NS8 Traefik), the API, PostgreSQL and Redis, in one
 rootless Podman pod. See [docs/architecture.md](docs/architecture.md) and
 [docs/operations.md](docs/operations.md).

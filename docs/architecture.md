@@ -1,6 +1,6 @@
 # Architecture
 
-The module packages the **self-hosted OpenShip 2.1.0 control plane** as a
+The module packages the **self-hosted OpenShip 2.1.1 control plane** as a
 rootless NethServer 8 module instance. The upstream reference is
 `docker/docker-compose.yml` of the OpenShip repository (the root
 `docker-compose.yml` is the SaaS control plane and is not used here).
@@ -13,8 +13,8 @@ One rootless Podman pod per instance, named `openship`:
 |-------------|--------------------------------------------|---------|-------|
 | `postgres-app` | `docker.io/postgres:16.16-alpine`        | 5432    | `PGDATA=/var/lib/postgresql/data/pgdata`, user and database `openship` |
 | `redis-app` | `docker.io/redis:7.4.7-alpine`              | 6379    | `--appendonly yes`, queue, cache and rate limit |
-| `api`       | `ghcr.io/oblien/openship-api:2.1.0`         | 4000    | `PORT=4000`, migrates PostgreSQL on boot |
-| `dashboard` | `ghcr.io/oblien/openship-dashboard:2.1.0`   | 3001    | `PORT=3001`, `HOSTNAME=0.0.0.0`, `INTERNAL_API_URL=http://api:4000` |
+| `api`       | `ghcr.io/oblien/openship-api:2.1.1`         | 4000    | `PORT=4000`, migrates PostgreSQL on boot |
+| `dashboard` | `ghcr.io/oblien/openship-dashboard:2.1.1`   | 3001    | `PORT=3001`, `HOSTNAME=0.0.0.0`, `INTERNAL_API_URL=http://api:4000` |
 
 All containers share the pod network namespace: they reach each other on
 `127.0.0.1`. The upstream compose file uses service DNS names (`postgres`,

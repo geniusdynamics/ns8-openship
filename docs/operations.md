@@ -49,7 +49,7 @@ resets an explicit choice.
 ### API instance settings
 
 These advanced settings are written to `api.env` and read by the OpenShip API
-container. Their names are the upstream ones from the OpenShip 2.1.0
+container. Their names are the upstream ones from the OpenShip 2.1.1
 `.env.example`.
 
 | Setting | Env var | Default | Effect | Risk |
