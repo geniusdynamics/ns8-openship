@@ -20,7 +20,7 @@ corepack_version=0.36.0
 # OpenShip self-hosted stack. The upstream docker/docker-compose.yml pulls
 # ghcr.io/oblien/openship-{api,dashboard,edge}:${OPENSHIP_VERSION}.
 # renovate: datasource=docker packageName=ghcr.io/oblien/openship-api
-OPENSHIP_VERSION=2.1.1
+OPENSHIP_VERSION=2.1.2
 # renovate: datasource=docker packageName=docker.io/postgres
 POSTGRES_VERSION=16.16-alpine
 # renovate: datasource=docker packageName=docker.io/redis
